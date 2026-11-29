@@ -527,8 +527,12 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
     await patch(companyPath+'/plano',{planoId:nextPlan.id});
     await patch(companyPath+'/status',{status:'CANCELADA'},admin,400);
     const reason='Encerramento solicitado durante homologação QA';
-    await patch(companyPath+'/status',{status:'CANCELADA',motivo:reason});
-    expect((await request.get(API+'/auth/perfil',{headers:otherHeaders})).status()).toBe(401);
+    const cancelled = await patch(companyPath+'/status',{status:'CANCELADA',motivo:reason});
+    expect(cancelled.status).toBe('CANCELADA');
+    // TenantMiddleware deliberately hides unavailable tenants with HTTP 404.
+    const blocked = await request.get(API+'/auth/perfil',{headers:otherHeaders});
+    expect(blocked.status()).toBe(404);
+    expect(await blocked.text()).toMatch(/inativa/i);
     await patch(companyPath+'/status',{status:'ATIVA',motivo:'Reativação para testes'});
     expect((await request.get(API+'/auth/perfil',{headers:otherHeaders})).status()).toBe(200);
     const h = await get(companyPath+'/assinatura/historico',admin as typeof headers);
@@ -565,13 +569,31 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
     expect(sales.length).toBeGreaterThan(0);
     const receipt='/vendas/'+sales[0].id+'/comprovante';
     expect((await get(receipt)).loja.logoBase64).toBe(base64);
+    expect((await request.get(API+receipt,{headers:otherHeaders})).status()).toBe(404);
+    // Verify actual browser rendering, not just the API payload.
+    await page.goto('/'+SLUG+'/vendas');
+    await page.getByRole('button',{name:'Últimos 7 dias',exact:true}).click();
+    const receiptButton=page.getByRole('button',{name:'Comprovante da venda '+sales[0].codigoVenda,exact:true});
+    await receiptButton.click();
+    const receiptDialog=page.getByRole('dialog',{name:'Comprovante comercial não fiscal'});
+    const logo=receiptDialog.getByRole('img',{name:'Logotipo da distribuidora',exact:true});
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('src','data:image/jpeg;base64,'+base64);
+    await expect.poll(()=>logo.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(100);
+    await receiptDialog.getByRole('button',{name:'Fechar',exact:true}).click();
     await setLogo({base64,exibir:false});
     expect((await get(receipt)).loja.logoBase64).toBeUndefined();
+    await receiptButton.click();
+    await expect(receiptDialog).toBeVisible();
+    await expect(receiptDialog.getByRole('img',{name:'Logotipo da distribuidora',exact:true})).toHaveCount(0);
+    await receiptDialog.getByRole('button',{name:'Fechar',exact:true}).click();
     await setLogo({base64:null,exibir:false});
     expect(await get(logoPath)).toEqual({base64:null,exibir:false});
   });
 
   await test.step('24.6 termos obrigatórios, versões e aceites independentes',async()=>{
+    await page.goto('/'+SLUG+'/ajuda');
+    await expect(page.getByRole('heading',{name:'Aprenda o básico em minutos.',exact:true})).toBeVisible();
     const termsPath='/saas/admin/termos';
     const t1=await post(termsPath,{titulo:'Termos QA versão 1',conteudo:'Texto exclusivamente destinado à homologação automatizada em ambiente isolado.'});
     expect((await get('/auth/termos')).pendente).toBe(true);
