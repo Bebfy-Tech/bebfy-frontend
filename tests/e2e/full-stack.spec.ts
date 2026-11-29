@@ -347,7 +347,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
 
   // Dashboard period controls must change real historical sales without changing current cash.
   await a.goto('/'+SLUG+'/dashboard');
-  await expect(a.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
+  await expect(a.getByRole('heading',{name:'Visão Geral',exact:true})).toBeVisible();
   await expect(a.locator('.bf-shell-header')).toHaveCount(0);
   await expect(a.getByRole('button',{name:'Meu perfil',exact:true})).toHaveCount(0);
   const periodControl=a.getByLabel('Período',{exact:true});
