@@ -275,7 +275,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(a.getByRole('heading', { name: /Fiados e recebimentos/i })).toBeVisible();
   await a.getByRole('button', { name: 'Receber pagamento',exact:true }).click();
   const receive=a.getByRole('dialog',{name:'Receber pagamento de fiado'});
-  await receive.getByLabel('Cliente',{exact:true}).selectOption(clienteQa!.id);
+  await receive.getByRole('combobox').filter({has:a.locator('option').filter({hasText:'Cliente QA Playwright'})}).selectOption(clienteQa!.id);
   await receive.getByRole('button',{name:'Quitar total'}).click();
   await receive.getByRole('button',{name:'Dinheiro',exact:true}).click();
   await receive.getByRole('button', { name: 'Confirmar recebimento' }).click();
