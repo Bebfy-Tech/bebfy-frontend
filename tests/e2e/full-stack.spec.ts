@@ -345,7 +345,8 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     headers: { 'x-tenant': SLUG, Authorization: 'Bearer ' + tokenAnterior },
   });
   expect(aindaValida.status()).toBe(200);
-  await b.getByRole('button', { name: 'Entrar no sistema' }).click();
+  await expect(b.getByLabel('Senha de acesso', {exact: true})).toHaveValue('');
+  await b.getByLabel('Senha de acesso', {exact: true}).fill(SENHA_ROTACIONADA);
   await expect(b.getByRole('dialog', { name: /já está conectado/i })).toBeVisible();
   await b.getByRole('button', { name: 'Continuar e desconectar' }).click();
   await expect(b).toHaveURL(new RegExp('/'+SLUG+'/dashboard'));
