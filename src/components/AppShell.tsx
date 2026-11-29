@@ -1,4 +1,3 @@
-import { Notificacoes } from './Experiencia';
 import { useEffect, useRef, useState } from 'react';
 import './tenant-workspace.css';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -52,6 +51,7 @@ export function AppShell(){
  const isDashboard=location.pathname===tenantPath('dashboard');
  const allowed=(i:Item)=>modulesStatus==='ready'&&(i.to!=='/relatorios'||manager||Boolean(user?.permissoes?.some(p=>/^RELATORIO_00[1-9]$|^RELATORIO_01[0-3]$/.test(p))))&&(!i.manager||manager)&&(!i.permissao||manager||Boolean(user?.permissoes?.includes(i.permissao)))&&hasModule(modules,routeModules[i.to])&&(i.to!='/delivery'||hasModule(modules,'CAIXA_PDV'));
  const activeItem=allItems.find(i=>location.pathname===tenantPath(i.to));
+ const parentItem=activeItem&&allItems.find(i=>i!==activeItem&&activeItem.to.startsWith(i.to+'/'));
  const matches=(i:Item)=>allowed(i)&&normalized(i.label+' '+i.to).includes(normalized(query));
  const closeNav=(restore=false)=>{setOpen(false);setAccountOpen(false);if(restore)mobileButton.current?.focus();};
  useEffect(()=>{setOpen(false);setAccountOpen(false);setQuery('');if(additional.some(i=>location.pathname===tenantPath(i.to)))setMoreOpen(true);},[location.pathname]);
@@ -103,11 +103,19 @@ export function AppShell(){
     </nav>
     <div ref={accountRef} className="bf-sidebar-footer">
       {accountOpen&&<div className="bf-premium-account"><button type="button" onClick={showProfile}><UserRound size={16}/> Meu perfil</button><button type="button" onClick={()=>{logout();navigate(tenantPath(),{replace:true});}}><LogOut size={16}/> Sair do sistema</button></div>}
-      <button type="button" className="bf-profile-button" aria-expanded={accountOpen} onClick={()=>setAccountOpen(v=>!v)}><span className="bf-avatar">{(user?.nome||'U')[0].toUpperCase()}</span><span className="bf-profile-name"><strong title={user?.nome}>{user?.nome||'Operador'}</strong><small>{roleLabels[user?.cargo||'']||'Minha conta'}</small></span><ChevronDown size={16}/></button>
+      <button type="button" className="bf-profile-button" aria-expanded={accountOpen} onClick={()=>setAccountOpen(v=>!v)}><span className="bf-avatar">{(user?.nome||'U')[0].toUpperCase()}</span><span className="bf-profile-name"><strong title={user?.nome}>{user?.nome||'Operador'}</strong><small>{roleLabels[user?.cargo||'']||'Perfil'}</small></span><ChevronDown size={16}/></button>
     </div>
   </aside>
   <div className="bf-workarea">
-    {isDashboard?<button ref={mobileButton} type="button" className="bf-mobile-open bf-dashboard-menu" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button>:<header className="bf-topbar bf-shell-header"><div className="bf-topbar-title"><button ref={mobileButton} type="button" className="bf-mobile-open" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button><span className="bf-shell-context">Distribuidora</span><ChevronRight className="bf-shell-context" size={13}/><strong>{activeItem?.label||'Bebfy'}</strong></div><div className="bf-topbar-right"><Notificacoes/><button type="button" onClick={showProfile} aria-label="Meu perfil" title="Meu perfil"><UserRound size={17}/><span>Minha conta</span></button></div></header>}
+    {isDashboard?<button ref={mobileButton} type="button" className="bf-mobile-open bf-dashboard-menu" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button>:<div className="bf-screen-path">
+      <button ref={mobileButton} type="button" className="bf-mobile-open bf-path-menu" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button>
+      <nav className="bf-breadcrumb" aria-label="Caminho da tela">
+        <Link to={tenantPath('dashboard')} title="Visão Geral">Distribuidora</Link>
+        <ChevronRight size={12} aria-hidden="true"/>
+        {parentItem&&allowed(parentItem)&&<><Link to={tenantPath(parentItem.to)}>{parentItem.label}</Link><ChevronRight size={12} aria-hidden="true"/></>}
+        <span aria-current="page">{activeItem?.label||'Bebfy'}</span>
+      </nav>
+    </div>}
     <main className="bf-content" id="bf-main-content"><Outlet/></main>
   </div>
   <ProfileModal mode="tenant" open={profileOpen} onClose={()=>setProfileOpen(false)}/>
