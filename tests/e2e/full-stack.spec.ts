@@ -554,8 +554,14 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
     expect(history.find((i:{chave:string})=>i.chave===noticeKey)?.lidaEm).toBeTruthy();
     await patch('/saas/admin/avisos/'+notice.id+'/desativar',{});
     expect((await get('/experiencia/notificacoes')).some((i:{id:string})=>i.id===noticeKey)).toBe(false);
+    const historyResponsePromise=page.waitForResponse(r=>new URL(r.url()).pathname==='/experiencia/notificacoes/historico'&&r.request().method()==='GET');
     await center.getByRole('button',{name:'Histórico recente',exact:true}).click();
+    const historyResponse=await historyResponsePromise;
+    expect(historyResponse.status(),'HTTP do histórico na interface').toBe(200);
+    const browserHistory=await historyResponse.json() as Array<{chave:string;titulo:string;lidaEm:string|null}>;
+    expect(browserHistory.find(i=>i.chave===noticeKey)?.lidaEm).toBeTruthy();
     await expect(center.getByText('Manutenção QA 24',{exact:true})).toBeVisible();
+    await expect(center.getByRole('article').filter({hasText:'Manutenção QA 24'}).getByText('Comunicados · Lida',{exact:true})).toBeVisible();
     await center.getByRole('button',{name:'Fechar',exact:true}).click();
     expect((await get('/experiencia/notificacoes/historico',otherHeaders)).some((i:{chave:string})=>i.chave===noticeKey)).toBe(false);
     const invalid = await request.post(API+'/experiencia/notificacoes/ler',{headers,data:{ids:['invalido']}});
