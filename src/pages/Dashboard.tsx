@@ -65,9 +65,18 @@ const range=(period:Period,now:Date,custom?:CustomRange)=>{
  const prevStart=shift(start,-days),prevEnd=start;
  return {start,end,prevStart,prevEnd,today,days};
 };
+// A text field keeps manual entry available without a second, native date picker.
+const displayDate=(value:string)=>value?value.split('-').reverse().join('/'):'';
+function parseTypedDate(text:string){
+ const match=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+ const value=match?match[3]+'-'+match[2]+'-'+match[1]:text;
+ return parseDate(value)?value:'';
+}
 function CalendarPicker({label,value,min,max,onChange}:{label:string;value:string;min?:string;max:string;onChange:(value:string)=>void}){
  const monthOf=(d:Date)=>new Date(d.getFullYear(),d.getMonth(),1);
  const [month,setMonth]=useState(()=>monthOf(parseDate(value)||parseDate(max)!));
+ const [draft,setDraft]=useState(()=>displayDate(value));
+ useEffect(()=>{setDraft(previous=>parseTypedDate(previous)===value?previous:displayDate(value));},[value]);
  useEffect(()=>{const selected=parseDate(value);if(selected)setMonth(new Date(selected.getFullYear(),selected.getMonth(),1));},[value]);
  const first=shift(month,-month.getDay());
  const prev=new Date(month.getFullYear(),month.getMonth()-1,1),next=new Date(month.getFullYear(),month.getMonth()+1,1);
@@ -75,7 +84,7 @@ function CalendarPicker({label,value,min,max,onChange}:{label:string;value:strin
  const canPrev=!min||dateKey(shift(month,-1))>=min;
  const canNext=dateKey(next)<=max;
  return <div className="bf-p-calendar" role="group" aria-label={'Calendário: '+label}>
-  <label>{label}<input type="date" required min={min} max={max} value={value} onChange={e=>onChange(e.target.value)}/></label>
+  <label>{label}<span className="relative block"><input type="text" inputMode="numeric" placeholder="dd/mm/aaaa" autoComplete="off" maxLength={10} required value={draft} aria-invalid={Boolean(draft&&(!value||value>max||Boolean(min&&value<min)))} style={{paddingRight:34}} onChange={e=>{const raw=e.target.value;const digits=raw.replace(/\D/g,'').slice(0,8);const typed=/^\d{4}-\d{2}-\d{2}$/.test(raw)?displayDate(raw):digits.length>4?digits.slice(0,2)+'/'+digits.slice(2,4)+'/'+digits.slice(4):digits.length>2?digits.slice(0,2)+'/'+digits.slice(2):digits;setDraft(typed);onChange(parseTypedDate(typed));}}/><Calendar size={14} aria-hidden="true" focusable="false" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"/></span></label>
   <div className="bf-p-calendar-nav">
    <button type="button" aria-label={'Mês anterior — '+label} disabled={!canPrev} onClick={()=>setMonth(prev)}><ChevronLeft size={17}/></button>
    <strong aria-live="polite">{monthTitle}</strong>
