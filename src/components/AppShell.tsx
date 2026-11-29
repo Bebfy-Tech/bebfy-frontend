@@ -49,6 +49,7 @@ export function AppShell(){
  const mobileButton=useRef<HTMLButtonElement>(null),sidebar=useRef<HTMLElement>(null),searchRef=useRef<HTMLInputElement>(null),accountRef=useRef<HTMLDivElement>(null);
  const manager=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo||'');
  const isPdv=location.pathname.endsWith('/pdv');
+ const isDashboard=location.pathname===tenantPath('dashboard');
  const allowed=(i:Item)=>modulesStatus==='ready'&&(i.to!=='/relatorios'||manager||Boolean(user?.permissoes?.some(p=>/^RELATORIO_00[1-9]$|^RELATORIO_01[0-3]$/.test(p))))&&(!i.manager||manager)&&(!i.permissao||manager||Boolean(user?.permissoes?.includes(i.permissao)))&&hasModule(modules,routeModules[i.to])&&(i.to!='/delivery'||hasModule(modules,'CAIXA_PDV'));
  const activeItem=allItems.find(i=>location.pathname===tenantPath(i.to));
  const matches=(i:Item)=>allowed(i)&&normalized(i.label+' '+i.to).includes(normalized(query));
@@ -106,7 +107,7 @@ export function AppShell(){
     </div>
   </aside>
   <div className="bf-workarea">
-    <header className="bf-topbar bf-shell-header"><div className="bf-topbar-title"><button ref={mobileButton} type="button" className="bf-mobile-open" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button><span className="bf-shell-context">Distribuidora</span><ChevronRight className="bf-shell-context" size={13}/><strong>{activeItem?.label||'Bebfy'}</strong></div><div className="bf-topbar-right"><Notificacoes/><button type="button" onClick={showProfile} aria-label="Meu perfil" title="Meu perfil"><UserRound size={17}/><span>Minha conta</span></button></div></header>
+    {isDashboard?<button ref={mobileButton} type="button" className="bf-mobile-open bf-dashboard-menu" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button>:<header className="bf-topbar bf-shell-header"><div className="bf-topbar-title"><button ref={mobileButton} type="button" className="bf-mobile-open" aria-label="Abrir navegação" aria-controls="bf-tenant-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button><span className="bf-shell-context">Distribuidora</span><ChevronRight className="bf-shell-context" size={13}/><strong>{activeItem?.label||'Bebfy'}</strong></div><div className="bf-topbar-right"><Notificacoes/><button type="button" onClick={showProfile} aria-label="Meu perfil" title="Meu perfil"><UserRound size={17}/><span>Minha conta</span></button></div></header>}
     <main className="bf-content" id="bf-main-content"><Outlet/></main>
   </div>
   <ProfileModal mode="tenant" open={profileOpen} onClose={()=>setProfileOpen(false)}/>

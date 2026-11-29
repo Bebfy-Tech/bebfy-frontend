@@ -345,6 +345,34 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(a.getByText('Operação registrada com sucesso.',{exact:true})).toBeVisible();
   await expect(a.locator('table').getByText('Conta financeira QA Playwright')).toBeVisible();
 
+  // Dashboard period controls must change real historical sales without changing current cash.
+  await a.goto('/'+SLUG+'/dashboard');
+  await expect(a.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
+  await expect(a.locator('.bf-shell-header')).toHaveCount(0);
+  await expect(a.getByRole('button',{name:'Meu perfil',exact:true})).toHaveCount(0);
+  const periodControl=a.getByLabel('Período',{exact:true});
+  await periodControl.selectOption('hoje');
+  const salesKpi=a.locator('.bf-p-kpi').filter({hasText:'Vendas realizadas'}).locator('.bf-p-kpi-value b');
+  await expect.poll(async()=>Number(await salesKpi.textContent())).toBeGreaterThan(0);
+  const todayCount=await salesKpi.textContent();
+  await periodControl.selectOption('ontem');
+  await expect(salesKpi).toHaveText('0');
+  await expect(a.getByText('Caixa aberto',{exact:true})).toBeVisible();
+  await periodControl.selectOption('personalizado');
+  await a.getByLabel('Data inicial',{exact:true}).fill('2020-01-01');
+  await a.getByLabel('Data final',{exact:true}).fill('2020-01-02');
+  await a.getByRole('button',{name:'Aplicar período'}).click();
+  await expect(salesKpi).toHaveText('0');
+  await expect(a.getByText('01/01/2020 – 02/01/2020',{exact:true})).toBeVisible();
+  await a.reload();
+  await expect(periodControl).toHaveValue('personalizado');
+  await expect(a.getByLabel('Data inicial',{exact:true})).toHaveValue('2020-01-01');
+  await periodControl.selectOption('hoje');
+  await expect(salesKpi).toHaveText(todayCount!);
+  await a.getByRole('button',{name:/^Notificações:/}).click();
+  await expect(a.getByRole('region',{name:'Central de notificações'})).toBeVisible();
+  await a.getByRole('region',{name:'Central de notificações'}).getByRole('button',{name:'Fechar',exact:true}).click();
+
   // A second session cannot silently evict the first.
   const contextB = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const b = await contextB.newPage();
