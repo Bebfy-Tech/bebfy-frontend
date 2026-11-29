@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BarChart3, Boxes, Calendar, CalendarClock, CircleDollarSign, CreditCard, FileUp, Home, Package, ShoppingCart, TrendingUp, Users, Wallet, AlertTriangle, Truck, RefreshCcw, CheckCircle2, WifiOff, Clock, Trophy, UserRound, Layers3, ChevronDown } from 'lucide-react';
+import { ArrowRight, BarChart3, Boxes, Calendar, CalendarClock, CircleDollarSign, CreditCard, FileUp, Home, Package, ShoppingCart, TrendingUp, Users, Wallet, AlertTriangle, Truck, RefreshCcw, CheckCircle2, WifiOff, Clock, Trophy, UserRound, Layers3, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { bebfy } from '../services/bebfy';
 import { tenantPath } from '../services/tenantUrls';
 import { hasModule, routeModules } from '../services/moduleAccess';
@@ -65,13 +65,38 @@ const range=(period:Period,now:Date,custom?:CustomRange)=>{
  const prevStart=shift(start,-days),prevEnd=start;
  return {start,end,prevStart,prevEnd,today,days};
 };
-function CustomDates({value,today,onApply}:{value:CustomRange;today:string;onApply:(value:CustomRange)=>void}){
+function CalendarPicker({label,value,min,max,onChange}:{label:string;value:string;min?:string;max:string;onChange:(value:string)=>void}){
+ const monthOf=(d:Date)=>new Date(d.getFullYear(),d.getMonth(),1);
+ const [month,setMonth]=useState(()=>monthOf(parseDate(value)||parseDate(max)!));
+ useEffect(()=>{const selected=parseDate(value);if(selected)setMonth(new Date(selected.getFullYear(),selected.getMonth(),1));},[value]);
+ const first=shift(month,-month.getDay());
+ const prev=new Date(month.getFullYear(),month.getMonth()-1,1),next=new Date(month.getFullYear(),month.getMonth()+1,1);
+ const monthTitle=month.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ const canPrev=!min||dateKey(shift(month,-1))>=min;
+ const canNext=dateKey(next)<=max;
+ return <div className="bf-p-calendar" role="group" aria-label={'Calendário: '+label}>
+  <label>{label}<input type="date" required min={min} max={max} value={value} onChange={e=>onChange(e.target.value)}/></label>
+  <div className="bf-p-calendar-nav">
+   <button type="button" aria-label={'Mês anterior — '+label} disabled={!canPrev} onClick={()=>setMonth(prev)}><ChevronLeft size={17}/></button>
+   <strong aria-live="polite">{monthTitle}</strong>
+   <button type="button" aria-label={'Próximo mês — '+label} disabled={!canNext} onClick={()=>setMonth(next)}><ChevronRight size={17}/></button>
+  </div>
+  <div className="bf-p-calendar-grid">
+   {['D','S','T','Q','Q','S','S'].map((w,i)=><span className="bf-p-calendar-week" key={'w'+i}>{w}</span>)}
+   {Array.from({length:42},(_,i)=>{const d=shift(first,i),key=dateKey(d),outside=d.getMonth()!==month.getMonth(),disabled=key>max||Boolean(min&&key<min);
+    return <button key={key} type="button" aria-label={label+': '+d.toLocaleDateString('pt-BR')} aria-pressed={key===value} disabled={disabled} className={outside?'bf-p-calendar-outside':''} onClick={()=>onChange(key)}>{d.getDate()}</button>;
+   })}
+  </div>
+ </div>;
+}
+function CustomDates({value,today,onApply,onCancel}:{value:CustomRange;today:string;onApply:(value:CustomRange)=>void;onCancel:()=>void}){
  const [inicio,setInicio]=useState(value.inicio),[fim,setFim]=useState(value.fim);
  const valid=validCustom({inicio,fim},parseDate(today)!);
- return <form className="bf-p-custom" onSubmit={e=>{e.preventDefault();if(valid)onApply({inicio,fim});}} aria-label="Período personalizado">
-  <label>Data inicial<input type="date" required max={fim||today} value={inicio} onChange={e=>setInicio(e.target.value)}/></label>
-  <label>Data final<input type="date" required min={inicio||undefined} max={today} value={fim} onChange={e=>setFim(e.target.value)}/></label>
-  <button type="submit" disabled={!valid}>Aplicar período</button>
+ return <form id="bf-dashboard-calendar-panel" className="bf-p-custom bf-p-calendar-panel" onSubmit={e=>{e.preventDefault();if(valid)onApply({inicio,fim});}} aria-label="Período personalizado">
+  <div className="bf-p-calendar-heading"><strong>Selecionar período</strong><small>Escolha a data inicial e a data final.</small></div>
+  <div className="bf-p-calendar-pair"><CalendarPicker label="Data inicial" value={inicio} max={today} onChange={setInicio}/><CalendarPicker label="Data final" value={fim} min={inicio||undefined} max={today} onChange={setFim}/></div>
+  {!valid&&<small className="bf-p-calendar-error" role="status">Informe datas válidas, com o início até a data final e sem datas futuras.</small>}
+  <div className="bf-p-calendar-actions"><button type="button" className="bf-p-calendar-cancel" onClick={onCancel}>Cancelar</button><button type="submit" disabled={!valid}>Aplicar período</button></div>
  </form>;
 }
 const between=(v:{criadoEm?:string},a:Date,b:Date)=>{const t=new Date(v.criadoEm||'').getTime();return t>=a.getTime()&&t<b.getTime();};
@@ -132,6 +157,14 @@ export function Dashboard(){
  const [loading,setLoading]=useState(true);const [erro,setErro]=useState('');
  const [updated,setUpdated]=useState<Date|null>(null);const [online,setOnline]=useState(navigator.onLine);
  const [metric,setMetric]=useState<Metric>('faturamento');
+ const [calendarOpen,setCalendarOpen]=useState(false);
+ const calendarRef=useRef<HTMLDivElement>(null),calendarButton=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{if(!calendarOpen)return;
+  const outside=(e:PointerEvent)=>{if(!calendarRef.current?.contains(e.target as Node))setCalendarOpen(false);};
+  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setCalendarOpen(false);calendarButton.current?.focus();}};
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+ },[calendarOpen]);
  const inflight=useRef(false);const generation=useRef(0);
  const pdvEnabled=hasModule(modules,'CAIXA_PDV')&&modulesStatus==='ready';
  const allowed=(to:string)=>modulesStatus==='ready'&&hasModule(modules,routeModules[to])&&(to!='/delivery'||pdvEnabled);
@@ -164,6 +197,7 @@ export function Dashboard(){
  useEffect(()=>{const sync=()=>setOnline(navigator.onLine);window.addEventListener('online',sync);window.addEventListener('offline',sync);return()=>{window.removeEventListener('online',sync);window.removeEventListener('offline',sync);};},[]);
  const dates=range(period,new Date(),custom);
  const selectPeriod=(p:Period,selected?:CustomRange)=>{
+  setCalendarOpen(false);
   const c=selected??(p==='personalizado'?{inicio:dateKey(dates.start),fim:dateKey(shift(dates.end,-1))}:undefined);
   sessionStorage.setItem(storageKey,p);
   if(c)sessionStorage.setItem(storageKey+':datas',JSON.stringify(c));
@@ -212,8 +246,7 @@ export function Dashboard(){
  const comparison=pct(revenue,prevRevenue);
  const dayLabel=dates.start.toLocaleDateString('pt-BR')+(dates.days===1?'':' – '+shift(dates.end,-1).toLocaleDateString('pt-BR'));
  return <div className="bf-premium-dashboard">
-  <div className="bf-p-heading"><div className="bf-p-heading-title"><span className="bf-p-icon green"><Home size={24}/></span><div><h1>Visão Geral</h1><p>Acompanhe os resultados da sua distribuidora em tempo real.</p></div></div><div className="bf-p-controls">{manager&&<><div className="bf-p-date bf-p-date-menu" data-extended={!quickPeriods.some(p=>p.id===period)}><Calendar size={19} aria-hidden="true"/><span aria-hidden="true"><small>{quickPeriods.some(p=>p.id===period)?'Período':periodLabel}</small><strong>{dayLabel}</strong></span><ChevronDown size={15} className="bf-p-date-chevron" aria-hidden="true"/><select aria-label="Período" id="bf-dashboard-period" value={period} onChange={e=>selectPeriod(e.target.value as Period)}>{periods.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></div><div className="bf-p-period" role="group" aria-label="Períodos rápidos">{quickPeriods.map(p=><button type="button" key={p.id} aria-pressed={p.id===period} onClick={()=>selectPeriod(p.id)}>{p.label}</button>)}</div></>}<div className="bf-p-notifications"><Notificacoes/></div><button type="button" title="Atualizar agora" onClick={()=>void load()} disabled={loading} className="bf-p-refresh">{online&&!erro?<RefreshCcw size={15} className={loading?'animate-spin':''}/>:<WifiOff size={15}/>}<span>{!online?'Sem rede':erro?'Falha na consulta':loading?'Atualizando…':'Atualiza em 30s'}</span><i style={{background:!online||erro?'#ff526a':'#00dc83'}}/></button></div></div>
-  {manager&&period==='personalizado'&&<CustomDates key={custom.inicio+':'+custom.fim} value={custom} today={todayKey} onApply={c=>selectPeriod('personalizado',c)}/>}
+  <div className="bf-p-heading"><div className="bf-p-heading-title"><span className="bf-p-icon green"><Home size={24}/></span><div><h1>Visão Geral</h1><p>Acompanhe os resultados da sua distribuidora em tempo real.</p></div></div><div className="bf-p-controls">{manager&&<><div ref={calendarRef} className="bf-p-calendar-anchor"><button ref={calendarButton} type="button" className="bf-p-date bf-p-date-menu" data-extended={!quickPeriods.some(p=>p.id===period)} aria-label="Período" aria-expanded={calendarOpen} aria-controls="bf-dashboard-calendar-panel" onClick={()=>setCalendarOpen(v=>!v)}><Calendar size={19} aria-hidden="true"/><span><small>{quickPeriods.some(p=>p.id===period)?'Período':periodLabel}</small><strong>{dayLabel}</strong></span><ChevronDown size={15} className="bf-p-date-chevron" aria-hidden="true"/></button>{calendarOpen&&<CustomDates value={{inicio:dateKey(dates.start),fim:dateKey(shift(dates.end,-1))}} today={todayKey} onApply={c=>{selectPeriod('personalizado',c);calendarButton.current?.focus();}} onCancel={()=>{setCalendarOpen(false);calendarButton.current?.focus();}}/>}</div><div className="bf-p-period" role="group" aria-label="Períodos rápidos">{quickPeriods.map(p=><button type="button" key={p.id} aria-pressed={p.id===period} onClick={()=>selectPeriod(p.id)}>{p.label}</button>)}</div></>}<div className="bf-p-notifications"><Notificacoes/></div><button type="button" title="Atualizar agora" onClick={()=>void load()} disabled={loading} className="bf-p-refresh">{online&&!erro?<RefreshCcw size={15} className={loading?'animate-spin':''}/>:<WifiOff size={15}/>}<span>{!online?'Sem rede':erro?'Falha na consulta':loading?'Atualizando…':'Atualiza em 30s'}</span><i style={{background:!online||erro?'#ff526a':'#00dc83'}}/></button></div></div>
   {manager&&ready&&!historyAvailable&&<p className="bf-p-data-note" role="status">{loading?'Consultando vendas do período…':pdvEnabled?'Não foi possível consultar o histórico deste período. Atualize para tentar novamente.':'Histórico de vendas indisponível no módulo atual.'}</p>}
   <Notice message={erro}/>
   {!ready&&<div className="bf-p-kpis" aria-busy={loading}>{[0,1,2,3].map(i=><div className="bf-p-panel bf-p-skeleton" key={i}>{loading?'Carregando…':'Dados indisponíveis'}</div>)}</div>}
