@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BarChart3, Boxes, Calendar, CalendarClock, CircleDollarSign, CreditCard, FileUp, Home, Package, ShoppingCart, TrendingUp, Users, Wallet, AlertTriangle, Truck, RefreshCcw, CheckCircle2, WifiOff, Clock, Trophy, UserRound, Layers3 } from 'lucide-react';
+import { ArrowRight, BarChart3, Boxes, Calendar, CalendarClock, CircleDollarSign, CreditCard, FileUp, Home, Package, ShoppingCart, TrendingUp, Users, Wallet, AlertTriangle, Truck, RefreshCcw, CheckCircle2, WifiOff, Clock, Trophy, UserRound, Layers3, ChevronDown } from 'lucide-react';
 import { bebfy } from '../services/bebfy';
 import { tenantPath } from '../services/tenantUrls';
 import { hasModule, routeModules } from '../services/moduleAccess';
@@ -13,11 +13,13 @@ import { useAuth } from '../contexts/AuthContext';
 const periods=[
  {id:'hoje',label:'Hoje'},{id:'ontem',label:'Ontem'},
  {id:'7dias',label:'Últimos 7 dias'},{id:'15dias',label:'Últimos 15 dias'},{id:'30dias',label:'Últimos 30 dias'},
+ {id:'60dias',label:'Últimos 60 dias'},{id:'90dias',label:'Últimos 90 dias'},{id:'180dias',label:'Últimos 180 dias'},{id:'365dias',label:'Últimos 365 dias'},
  {id:'semana',label:'Esta semana'},{id:'semana-anterior',label:'Semana passada'},
  {id:'mes',label:'Este mês'},{id:'mes-anterior',label:'Mês passado'},
  {id:'ano',label:'Este ano'},{id:'personalizado',label:'Personalizado'}
 ] as const;
 type Period=typeof periods[number]['id'];
+const quickPeriods=[{id:'hoje',label:'Hoje'},{id:'7dias',label:'7 dias'},{id:'mes',label:'Este mês'}] as const;
 type Metric='faturamento'|'quantidade'|'ticket';
 type Point={label:string;faturamento:number;quantidade:number};
 const colors=['#00dc83','#2c8cff','#a84cff','#ffc348'];
@@ -48,6 +50,10 @@ const range=(period:Period,now:Date,custom?:CustomRange)=>{
   case '7dias':start=shift(today,-6);break;
   case '15dias':start=shift(today,-14);break;
   case '30dias':start=shift(today,-29);break;
+  case '60dias':start=shift(today,-59);break;
+  case '90dias':start=shift(today,-89);break;
+  case '180dias':start=shift(today,-179);break;
+  case '365dias':start=shift(today,-364);break;
   case 'semana':start=monday;break;
   case 'semana-anterior':start=shift(monday,-7);end=monday;break;
   case 'mes':start=new Date(today.getFullYear(),today.getMonth(),1);break;
@@ -206,7 +212,7 @@ export function Dashboard(){
  const comparison=pct(revenue,prevRevenue);
  const dayLabel=dates.start.toLocaleDateString('pt-BR')+(dates.days===1?'':' – '+shift(dates.end,-1).toLocaleDateString('pt-BR'));
  return <div className="bf-premium-dashboard">
-  <div className="bf-p-heading"><div className="bf-p-heading-title"><span className="bf-p-icon green"><Home size={24}/></span><div><h1>Visão Geral</h1><p>Acompanhe os resultados da sua distribuidora em tempo real.</p></div></div><div className="bf-p-controls">{manager&&<div className="bf-p-date-select"><Calendar size={18}/><div><label htmlFor="bf-dashboard-period">Período</label><select id="bf-dashboard-period" value={period} onChange={e=>selectPeriod(e.target.value as Period)}>{periods.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select><small aria-live="polite">{dayLabel}</small></div></div>}<button type="button" title="Atualizar agora" onClick={()=>void load()} disabled={loading} className="bf-p-refresh">{online&&!erro?<RefreshCcw size={15} className={loading?'animate-spin':''}/>:<WifiOff size={15}/>}<span>{!online?'Sem rede':erro?'Falha na consulta':loading?'Atualizando…':'Atualiza em 30s'}</span><i style={{background:!online||erro?'#ff526a':'#00dc83'}}/></button><div className="bf-p-notifications"><Notificacoes/></div></div></div>
+  <div className="bf-p-heading"><div className="bf-p-heading-title"><span className="bf-p-icon green"><Home size={24}/></span><div><h1>Visão Geral</h1><p>Acompanhe os resultados da sua distribuidora em tempo real.</p></div></div><div className="bf-p-controls">{manager&&<><div className="bf-p-date bf-p-date-menu" data-extended={!quickPeriods.some(p=>p.id===period)}><Calendar size={19} aria-hidden="true"/><span aria-hidden="true"><small>{quickPeriods.some(p=>p.id===period)?'Período':periodLabel}</small><strong>{dayLabel}</strong></span><ChevronDown size={15} className="bf-p-date-chevron" aria-hidden="true"/><select aria-label="Período" id="bf-dashboard-period" value={period} onChange={e=>selectPeriod(e.target.value as Period)}>{periods.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></div><div className="bf-p-period" role="group" aria-label="Períodos rápidos">{quickPeriods.map(p=><button type="button" key={p.id} aria-pressed={p.id===period} onClick={()=>selectPeriod(p.id)}>{p.label}</button>)}</div></>}<div className="bf-p-notifications"><Notificacoes/></div><button type="button" title="Atualizar agora" onClick={()=>void load()} disabled={loading} className="bf-p-refresh">{online&&!erro?<RefreshCcw size={15} className={loading?'animate-spin':''}/>:<WifiOff size={15}/>}<span>{!online?'Sem rede':erro?'Falha na consulta':loading?'Atualizando…':'Atualiza em 30s'}</span><i style={{background:!online||erro?'#ff526a':'#00dc83'}}/></button></div></div>
   {manager&&period==='personalizado'&&<CustomDates key={custom.inicio+':'+custom.fim} value={custom} today={todayKey} onApply={c=>selectPeriod('personalizado',c)}/>}
   {manager&&ready&&!historyAvailable&&<p className="bf-p-data-note" role="status">{loading?'Consultando vendas do período…':pdvEnabled?'Não foi possível consultar o histórico deste período. Atualize para tentar novamente.':'Histórico de vendas indisponível no módulo atual.'}</p>}
   <Notice message={erro}/>
