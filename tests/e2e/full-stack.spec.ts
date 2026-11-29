@@ -44,6 +44,16 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
 
   const tokenAnterior = await a.evaluate(() => localStorage.getItem('@Bebfy:token'));
   expect(tokenAnterior).toBeTruthy();
+  // Capture the onboarding state before performing any operational registrations.
+  const initialChecklist = await request.get(API+'/experiencia/checklist', {
+    headers:{'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior},
+  });
+  expect(initialChecklist.status()).toBe(200);
+  const onboarding = await initialChecklist.json() as {percentual:number;itens:Array<{rota:string;concluido:boolean}>};
+  expect(onboarding.itens.find(i=>i.rota==='produtos')?.concluido).toBe(false);
+  expect(onboarding.itens.find(i=>i.rota==='pdv')?.concluido).toBe(false);
+  expect(onboarding.percentual).toBeLessThan(100);
+
 
   // The browser uses the same x-tenant and bearer contract as the NestJS API.
   const perf = await request.get(API + '/auth/perfil', {
@@ -374,8 +384,9 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await contextB.close();
 });
 
-test('interface em celular: login, navegação, consulta de produtos e PDV', async ({ page }, testInfo) => {
+test('interface em celular: login, navegação, consulta de produtos e PDV', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-chromium', 'Jornada mobile executada após a ativação desktop.');
+  test.setTimeout(240_000);
   await entrar(page, SENHA_ROTACIONADA);
   const modal = page.getByRole('dialog', { name: /já está conectado/i });
   await expect(modal).toBeVisible();
@@ -390,4 +401,208 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
   // UI must remain usable on narrow screens without the entire page overflowing.
   const width = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, viewport: window.innerWidth }));
   expect(width.scroll).toBeLessThanOrEqual(width.viewport + 4);
+
+  // Stage 24 runs after the operational journey, using the same disposable CI
+  // database. Terms publication is intentionally last because it gates all tenants.
+  const db = new URL(process.env.DATABASE_URL || 'postgresql://invalid/invalid');
+  expect(process.env.CI).toBe('true');
+  expect(API).toBe('http://localhost:3000');
+  expect(db.hostname).toBe('localhost');
+  expect(db.pathname).toBe('/bebfy_test');
+  expect(db.username).toBe('bebfy_test');
+  expect(process.env.NODE_ENV).not.toBe('production');
+  const token = await page.evaluate(()=>localStorage.getItem('@Bebfy:token'));
+  expect(token).toBeTruthy();
+  const headers = {'x-tenant':SLUG,Authorization:'Bearer '+token};
+  const adminLogin = await request.post(API+'/saas/auth/login',{data:{codigo:Number(process.env.E2E_SAAS_CODE),senha:process.env.E2E_SAAS_PASSWORD}});
+  expect(adminLogin.status()).toBe(200);
+  const admin = {Authorization:'Bearer '+(await adminLogin.json()).access_token};
+  const get = async (path:string,h=headers) => {
+    const r = await request.get(API+path,{headers:h});
+    expect(r.status(), 'GET '+path).toBe(200);
+    return r.json();
+  };
+  const post = async (path:string,data:unknown,h:Record<string,string>=admin,status=201) => {
+    const r = await request.post(API+path,{headers:h,data});
+    expect(r.status(), 'POST '+path).toBe(status);
+    return r.json();
+  };
+  const patch = async (path:string,data:unknown,h:Record<string,string>=admin,status=200) => {
+    const r = await request.patch(API+path,{headers:h,data});
+    expect(r.status(), 'PATCH '+path).toBe(status);
+    return r.json();
+  };
+  const companies = await get('/saas/admin/empresas',admin as typeof headers);
+  const main = companies.find((e:{slug:string})=>e.slug===SLUG);
+  expect(main).toBeTruthy();
+  const plans = await get('/saas/admin/planos',admin as typeof headers);
+  const plan = plans.find((p:{nome:string})=>p.nome==='Bebfy Teste');
+  expect(plan).toBeTruthy();
+  const otherSlug = 'qa-etapa24';
+  const otherLoginHeaders = {'x-tenant':otherSlug};
+  const other = (await post('/saas/admin/empresas',{
+    nome:'Distribuidora isolada QA 24',documento:'98765432000198',
+    subdominio:otherSlug,email:'etapa24@bebfy.invalid',telefone:'62999999999',
+    planoId:plan.id,nomeResponsavel:'Responsável QA 24',cpfResponsavel:'12345678909',
+    senhaInicial:SENHA_ROTACIONADA
+  })).empresa;
+  const companyPath = '/saas/admin/empresas/'+other.id;
+  expect(other.status).toBe('EM_TESTE');
+  expect(new Date(other.testeAte).getTime()).toBeGreaterThan(Date.now()+13*86400000);
+  const first = await post('/auth/login',{login:'1',senha:SENHA_ROTACIONADA},otherLoginHeaders,200);
+  expect(first.trocaSenhaObrigatoria).toBe(true);
+  const otherPassword = SENHA_ROTACIONADA+'-QA24';
+  const activation = await post('/auth/primeiro-acesso/alterar-senha',{
+    tokenTroca:first.tokenTroca,senhaAtual:SENHA_ROTACIONADA,novaSenha:otherPassword,
+    confirmarNovaSenha:otherPassword
+  },otherLoginHeaders,200);
+  expect(activation.access_token).toBeTruthy();
+  const otherHeaders = {...otherLoginHeaders,Authorization:'Bearer '+activation.access_token};
+
+  await test.step('24.2 checklist real, progresso e empresa nova',async()=>{
+    const completed = await get('/experiencia/checklist');
+    const fresh = await get('/experiencia/checklist',otherHeaders);
+    for(const route of ['produtos','clientes','funcionarios','caixas','pdv']){
+      expect(completed.itens.find((i:{rota:string})=>i.rota===route)?.concluido,route).toBe(true);
+      expect(fresh.itens.find((i:{rota:string})=>i.rota===route)?.concluido,route).toBe(false);
+    }
+    expect(completed.percentual).toBeGreaterThan(fresh.percentual);
+    expect(completed.percentual).toBe(Math.round(100*completed.itens.filter((i:{concluido:boolean})=>i.concluido).length/completed.itens.length));
+    await page.goto('/'+SLUG+'/ajuda');
+    await expect(page.getByRole('heading',{name:'Configuração inicial',exact:true})).toBeVisible();
+    await expect(page.getByText(completed.percentual+'% concluído',{exact:true})).toBeVisible();
+  });
+
+  await test.step('24.5 e 24.1 publicar avisos, isolamento, sino, leitura e histórico',async()=>{
+    const notice = await post('/saas/admin/avisos',{titulo:'Manutenção QA 24',mensagem:'Comunicado exclusivo do ambiente de homologação.',categoria:'MANUTENCAO',empresaId:main.id});
+    const global = await post('/saas/admin/avisos',{titulo:'Novidade QA 24',mensagem:'Comunicado geral de homologação.',categoria:'NOVIDADE',empresaId:null});
+    const future = await post('/saas/admin/avisos',{titulo:'Atualização futura QA 24',mensagem:'Ainda não deve aparecer.',categoria:'ATUALIZACAO',empresaId:null,inicioEm:new Date(Date.now()+86400000).toISOString()});
+    const list = await get('/saas/admin/avisos',admin as typeof headers);
+    expect(list.itens.map((i:{id:string})=>i.id)).toEqual(expect.arrayContaining([notice.id,global.id,future.id]));
+    const mainNotices = await get('/experiencia/notificacoes');
+    const otherNotices = await get('/experiencia/notificacoes',otherHeaders);
+    const noticeKey = 'aviso:'+notice.id;
+    expect(mainNotices.find((i:{id:string})=>i.id===noticeKey)?.lida).toBe(false);
+    expect(mainNotices.some((i:{id:string})=>i.id==='aviso:'+future.id)).toBe(false);
+    expect(otherNotices.some((i:{id:string})=>i.id===noticeKey)).toBe(false);
+    expect(otherNotices.some((i:{id:string})=>i.id==='aviso:'+global.id)).toBe(true);
+    await page.getByRole('button',{name:/^Notificações:/}).click();
+    const center = page.getByRole('region',{name:'Central de notificações'});
+    const article = center.getByRole('article').filter({hasText:'Manutenção QA 24'});
+    await expect(article.getByText('Manutenção QA 24',{exact:true})).toBeVisible();
+    await article.getByRole('button',{name:'Marcar como lida',exact:true}).click();
+    await expect(article.getByText('Comunicados · Lida',{exact:true})).toBeVisible();
+    expect((await get('/experiencia/notificacoes')).find((i:{id:string})=>i.id===noticeKey)?.lida).toBe(true);
+    const history = await get('/experiencia/notificacoes/historico');
+    expect(history.find((i:{chave:string})=>i.chave===noticeKey)?.lidaEm).toBeTruthy();
+    await patch('/saas/admin/avisos/'+notice.id+'/desativar',{});
+    expect((await get('/experiencia/notificacoes')).some((i:{id:string})=>i.id===noticeKey)).toBe(false);
+    await center.getByRole('button',{name:'Histórico recente',exact:true}).click();
+    await expect(center.getByText('Manutenção QA 24',{exact:true})).toBeVisible();
+    await center.getByRole('button',{name:'Fechar',exact:true}).click();
+    expect((await get('/experiencia/notificacoes/historico',otherHeaders)).some((i:{chave:string})=>i.chave===noticeKey)).toBe(false);
+    const invalid = await request.post(API+'/experiencia/notificacoes/ler',{headers,data:{ids:['invalido']}});
+    expect(invalid.status()).toBe(400);
+  });
+
+  await test.step('24.3 expiração, bloqueio e prorrogação do teste',async()=>{
+    // Advance only the isolated test fixture's expiry in the CI database.
+    const {execFileSync}=await import('node:child_process');
+    execFileSync(process.execPath,['-e',
+      'const {PrismaClient}=require("@prisma/client");const p=new PrismaClient();p.empresa.update({where:{slug:"qa-etapa24"},data:{testeAte:new Date(Date.now()-60000)}}).then(()=>p.$disconnect()).catch(async e=>{await p.$disconnect();throw e;});'
+    ],{cwd:'../backend',stdio:'pipe'});
+    const expired = await request.get(API+'/auth/perfil',{headers:otherHeaders});
+    expect(expired.status()).toBe(401);
+    const deniedLogin = await request.post(API+'/auth/login',{headers:otherLoginHeaders,data:{login:'1',senha:otherPassword,assumirSessao:true}});
+    expect(deniedLogin.status()).toBe(401);
+    const invalid = await request.post(API+companyPath+'/teste',{headers:admin,data:{dias:0,motivo:'Justificativa de teste QA'}});
+    expect(invalid.status()).toBe(400);
+    const extended = await post(companyPath+'/teste',{dias:7,motivo:'Prorrogação autorizada na homologação'});
+    expect(new Date(extended.testeAte).getTime()).toBeGreaterThan(Date.now()+6*86400000);
+    expect((await request.get(API+'/auth/perfil',{headers:otherHeaders})).status()).toBe(200);
+  });
+
+  await test.step('24.4 assinatura, mudança de plano e cancelamento auditado',async()=>{
+    const nextPlan = await post('/saas/admin/planos',{nome:'Plano QA etapa 24',tipo:plan.tipo,precoMensal:99.90,modulosPadrao:plan.modulosPadrao});
+    await patch(companyPath+'/plano',{planoId:nextPlan.id});
+    await patch(companyPath+'/status',{status:'CANCELADA'},admin,400);
+    const reason='Encerramento solicitado durante homologação QA';
+    await patch(companyPath+'/status',{status:'CANCELADA',motivo:reason});
+    expect((await request.get(API+'/auth/perfil',{headers:otherHeaders})).status()).toBe(401);
+    await patch(companyPath+'/status',{status:'ATIVA',motivo:'Reativação para testes'});
+    expect((await request.get(API+'/auth/perfil',{headers:otherHeaders})).status()).toBe(200);
+    const h = await get(companyPath+'/assinatura/historico',admin as typeof headers);
+    expect(h.empresa.plano.id).toBe(nextPlan.id);
+    expect(h.itens.map((i:{acao:string})=>i.acao)).toEqual(expect.arrayContaining(['ASSINATURA_CRIADA','ASSINATURA_PLANO_ALTERADO','ASSINATURA_STATUS_ALTERADO','PRORROGACAO_TESTE']));
+    expect(h.itens.some((i:{descricao:string;operadorNome:string})=>i.descricao.includes(reason)&&Boolean(i.operadorNome))).toBe(true);
+  });
+
+  await test.step('24.7 central de ajuda, pesquisa e guias',async()=>{
+    await page.goto('/'+SLUG+'/ajuda');
+    await expect(page.getByRole('heading',{name:'Aprenda o básico em minutos.',exact:true})).toBeVisible();
+    await page.getByLabel('Filtrar módulo').selectOption('pdv');
+    const guides = page.getByRole('region',{name:'Guias por módulo'});
+    await guides.getByText('PDV: O que conferir antes de finalizar?',{exact:true}).click();
+    await expect(guides.getByText('Confira os itens, quantidades, descontos e pagamentos antes de confirmar a venda.',{exact:true})).toBeVisible();
+    await page.getByLabel('Pesquisar ajuda').fill('sem resultado qa 24');
+    await expect(guides.getByText('Nenhum guia encontrado.',{exact:true})).toBeVisible();
+    await page.getByLabel('Pesquisar ajuda').fill('fiado');
+    await expect(page.getByText('Como vender fiado?',{exact:true})).toBeVisible();
+  });
+
+  await test.step('24.8 logotipo válido, rejeição, isolamento e comprovante',async()=>{
+    const logoPath='/configuracoes/logo-comprovante';
+    const base64=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=100;c.height=50;const ctx=c.getContext('2d')!;ctx.fillStyle='#114433';ctx.fillRect(0,0,100,50);ctx.fillStyle='#ffffff';ctx.fillText('QA24',10,25);return c.toDataURL('image/jpeg',0.8).split(',')[1];});
+    const setLogo=async(data:{base64:string|null;exibir:boolean},status=200)=>{
+      const r=await request.put(API+logoPath,{headers,data});expect(r.status()).toBe(status);return r.json();
+    };
+    await setLogo({base64:null,exibir:true},400);
+    await setLogo({base64:'YWJjZGVmZ2g=',exibir:true},400);
+    await setLogo({base64,exibir:true});
+    expect(await get(logoPath)).toEqual({base64,exibir:true});
+    expect(await get(logoPath,otherHeaders)).toEqual({base64:null,exibir:false});
+    const sales=await get('/vendas');
+    expect(sales.length).toBeGreaterThan(0);
+    const receipt='/vendas/'+sales[0].id+'/comprovante';
+    expect((await get(receipt)).loja.logoBase64).toBe(base64);
+    await setLogo({base64,exibir:false});
+    expect((await get(receipt)).loja.logoBase64).toBeUndefined();
+    await setLogo({base64:null,exibir:false});
+    expect(await get(logoPath)).toEqual({base64:null,exibir:false});
+  });
+
+  await test.step('24.6 termos obrigatórios, versões e aceites independentes',async()=>{
+    const termsPath='/saas/admin/termos';
+    const t1=await post(termsPath,{titulo:'Termos QA versão 1',conteudo:'Texto exclusivamente destinado à homologação automatizada em ambiente isolado.'});
+    expect((await get('/auth/termos')).pendente).toBe(true);
+    expect((await request.get(API+'/produtos',{headers})).status()).toBe(403);
+    await page.reload();
+    await expect(page.getByRole('heading',{name:t1.titulo,exact:true})).toBeVisible();
+    const accept=page.getByRole('button',{name:'Aceitar e continuar',exact:true});
+    await expect(accept).toBeDisabled();
+    await page.getByRole('checkbox',{name:'Li e aceito esta versão dos termos de utilização.'}).check();
+    await accept.click();
+    await expect(page.getByRole('heading',{name:'Aprenda o básico em minutos.',exact:true})).toBeVisible();
+    expect((await get('/auth/termos')).pendente).toBe(false);
+    expect((await get('/auth/termos',otherHeaders)).pendente).toBe(true);
+    const history1=await get(termsPath+'/'+t1.id+'/aceites',admin as typeof headers);
+    expect(history1.total).toBe(1);
+    expect(history1.itens[0].empresaId).toBe(main.id);
+    const t2=await post(termsPath,{titulo:'Termos QA versão 2',conteudo:'Nova versão de teste, publicada somente no ambiente descartável de homologação.'});
+    expect(t2.id).toBeGreaterThan(t1.id);
+    expect((await get('/auth/termos')).pendente).toBe(true);
+    const stale=await request.post(API+'/auth/termos/aceite',{headers,data:{versao:t1.id,aceito:true}});
+    expect(stale.status()).toBe(409);
+    await post('/auth/termos/aceite',{versao:t2.id,aceito:true},headers,200);
+    await post('/auth/termos/aceite',{versao:t2.id,aceito:true},headers,200);
+    expect((await get(termsPath+'/'+t2.id+'/aceites',admin as typeof headers)).total).toBe(1);
+    await post('/auth/termos/aceite',{versao:t2.id,aceito:true},otherHeaders,200);
+    const history2=await get(termsPath+'/'+t2.id+'/aceites',admin as typeof headers);
+    expect(history2.total).toBe(2);
+    expect(history2.itens.map((i:{empresaId:number})=>i.empresaId)).toEqual(expect.arrayContaining([main.id,other.id]));
+    expect((await get(termsPath+'/'+t1.id+'/aceites',admin as typeof headers)).total).toBe(1);
+    expect((await get('/auth/termos')).pendente).toBe(false);
+    expect((await get('/auth/termos',otherHeaders)).pendente).toBe(false);
+    expect((await request.get(API+'/produtos',{headers})).status()).toBe(200);
+  });
 });
