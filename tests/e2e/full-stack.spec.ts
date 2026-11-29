@@ -75,6 +75,20 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
 
   await a.goto('/'+SLUG+'/produtos');
   await expect(a.getByRole('heading', { name: 'Produtos' })).toBeVisible();
+  const breadcrumb=a.getByRole('navigation',{name:'Caminho da tela'});
+  await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Produtos');
+  await expect(a.locator('.bf-shell-header')).toHaveCount(0);
+  await expect(a.getByRole('button',{name:/^Notificações:/})).toHaveCount(0);
+  await expect(a.getByRole('button',{name:'Meu perfil',exact:true})).toHaveCount(0);
+  await a.locator('.bf-sidebar-footer .bf-profile-button').click();
+  await a.getByRole('button',{name:'Meu perfil',exact:true}).click();
+  await expect(a.getByRole('dialog').getByRole('button',{name:'Fechar perfil'})).toBeVisible();
+  await a.getByRole('button',{name:'Fechar perfil'}).click();
+  await breadcrumb.getByRole('link',{name:'Distribuidora',exact:true}).click();
+  await expect(a).toHaveURL(new RegExp('/'+SLUG+'/dashboard'));
+  await expect(a.getByRole('button',{name:/^Notificações:/})).toBeVisible();
+  await a.goto('/'+SLUG+'/produtos');
+  await expect(a.getByRole('heading',{name:'Produtos',exact:true})).toBeVisible();
   await a.getByRole('button', { name: 'Novo produto', exact: true }).click();
   await a.locator('#produto-nome').fill('Cerveja Teste Playwright 350ml');
   await a.getByLabel('Unidade de estoque').selectOption({label:'UN — Unidade'});
@@ -460,6 +474,9 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
   await page.getByRole('button', { name: 'Abrir navegação' }).click();
   await page.getByRole('link', { name: /Produtos/i }).first().click();
   await expect(page.getByRole('heading', { name: 'Produtos' })).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Caminho da tela'}).locator('[aria-current="page"]')).toHaveText('Produtos');
+  await expect(page.locator('.bf-shell-header')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/^Notificações:/})).toHaveCount(0);
   await page.getByRole('button', { name: 'Abrir navegação' }).click();
   await page.getByRole('link', { name: /Frente de caixa/i }).click();
   await expect(page.getByRole('heading', { name: 'Frente de Caixa' })).toBeVisible();
@@ -551,6 +568,10 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
     expect(mainNotices.some((i:{id:string})=>i.id==='aviso:'+future.id)).toBe(false);
     expect(otherNotices.some((i:{id:string})=>i.id===noticeKey)).toBe(false);
     expect(otherNotices.some((i:{id:string})=>i.id==='aviso:'+global.id)).toBe(true);
+    // The notification center now lives exclusively on the tenant dashboard.
+    await expect(page.getByRole('button',{name:/^Notificações:/})).toHaveCount(0);
+    await page.goto('/'+SLUG+'/dashboard');
+    await expect(page.getByRole('heading',{name:'Visão Geral',exact:true})).toBeVisible();
     await page.getByRole('button',{name:/^Notificações:/}).click();
     const center = page.getByRole('region',{name:'Central de notificações'});
     const article = center.getByRole('article').filter({hasText:'Manutenção QA 24'});
