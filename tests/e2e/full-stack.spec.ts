@@ -370,18 +370,26 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(rangeForm).toBeVisible();
   await expect(rangeForm.getByRole('group',{name:'Calendário: Data inicial',exact:true})).toBeVisible();
   await expect(rangeForm.getByRole('group',{name:'Calendário: Data final',exact:true})).toBeVisible();
+  await expect(rangeForm.locator('input[type="date"]')).toHaveCount(0);
+  for(const label of ['Data inicial','Data final']){
+    const field=rangeForm.getByLabel(label,{exact:true});
+    await expect(field).toHaveAttribute('type','text');
+    const icon=field.locator('..').locator('svg');
+    await expect(icon).toHaveAttribute('aria-hidden','true');
+    await expect(icon).toHaveCSS('pointer-events','none');
+  }
   await rangeForm.getByRole('button',{name:'Mês anterior — Data inicial'}).click();
   await rangeForm.getByRole('button',{name:'Cancelar',exact:true}).click();
   await expect(rangeForm).toHaveCount(0);
   await expect(monthButton).toHaveAttribute('aria-pressed','true');
   await periodControl.click();
-  await rangeForm.getByLabel('Data inicial',{exact:true}).fill('2020-01-01');
-  await rangeForm.getByLabel('Data final',{exact:true}).fill('2020-03-31');
+  await rangeForm.getByLabel('Data inicial',{exact:true}).fill('01/01/2020');
+  await rangeForm.getByLabel('Data final',{exact:true}).fill('31/03/2020');
   await rangeForm.getByRole('button',{name:'Data inicial: 02/01/2020',exact:true}).click();
-  await expect(rangeForm.getByLabel('Data inicial',{exact:true})).toHaveValue('2020-01-02');
-  await rangeForm.getByLabel('Data final',{exact:true}).fill('2019-12-31');
+  await expect(rangeForm.getByLabel('Data inicial',{exact:true})).toHaveValue('02/01/2020');
+  await rangeForm.getByLabel('Data final',{exact:true}).fill('31/12/2019');
   await expect(rangeForm.getByRole('button',{name:'Aplicar período'})).toBeDisabled();
-  await rangeForm.getByLabel('Data final',{exact:true}).fill('2020-03-31');
+  await rangeForm.getByLabel('Data final',{exact:true}).fill('31/03/2020');
   await rangeForm.getByRole('button',{name:'Aplicar período'}).click();
   await expect(rangeForm).toHaveCount(0);
   await expect(salesKpi).toHaveText('0');
@@ -391,8 +399,8 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await a.reload();
   await expect(a.locator('.bf-p-date-menu strong')).toHaveText('02/01/2020 – 31/03/2020');
   await periodControl.click();
-  await expect(rangeForm.getByLabel('Data inicial',{exact:true})).toHaveValue('2020-01-02');
-  await expect(rangeForm.getByLabel('Data final',{exact:true})).toHaveValue('2020-03-31');
+  await expect(rangeForm.getByLabel('Data inicial',{exact:true})).toHaveValue('02/01/2020');
+  await expect(rangeForm.getByLabel('Data final',{exact:true})).toHaveValue('31/03/2020');
   await a.keyboard.press('Escape');
   await expect(rangeForm).toHaveCount(0);
   await todayButton.click();
