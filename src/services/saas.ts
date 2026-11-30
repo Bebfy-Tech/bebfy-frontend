@@ -4,7 +4,7 @@ export type TipoPlanoSaas = 'VAREJO_BASICO' | 'VAREJO_PRO' | 'ATACADO_FULL' | 'P
 export interface PlanoEntrada { nome: string; tipo: TipoPlanoSaas; precoMensal: number; modulosPadrao?: NomeModulo[]; }
 
 export type StatusEmpresa = 'ATIVA' | 'EM_TESTE' | 'SUSPENSA' | 'CANCELADA';
-export type NomeModulo = 'CAIXA_PDV' | 'FIADOS' | 'VASILHAMES_RETORNAVEIS' | 'ENTREGAS_DELIVERY' | 'PEDIDOS_ATACADO' | 'TABELA_PRECO_VOLUME' | 'ROTAS_CAMINHOES' | 'CREDITO_B2B' | 'ESTOQUE_LOTES' | 'COMPRAS_FORNECEDORES' | 'RELATORIOS_AVANCADOS';
+export type NomeModulo = 'CAIXA_PDV' | 'FIADOS' | 'VASILHAMES_RETORNAVEIS' | 'ENTREGAS_DELIVERY' | 'PEDIDOS_ATACADO' | 'TABELA_PRECO_VOLUME' | 'ROTAS_CAMINHOES' | 'CREDITO_B2B' | 'ESTOQUE_LOTES' | 'COMPRAS_FORNECEDORES' | 'RELATORIOS_AVANCADOS' | 'MULTI_DEPOSITOS' | 'PORTAL_B2B' | 'COMODATO_EQUIPAMENTOS' | 'VENDEDORES_EXTERNOS' | 'OPERACAO_OFFLINE';
 
 export const MODULOS: { key: NomeModulo; nome: string; descricao: string }[] = [
   { key: 'CAIXA_PDV', nome: 'Frente de caixa e PDV', descricao: 'Vendas, recebimentos e operação de caixa' },
@@ -18,6 +18,11 @@ export const MODULOS: { key: NomeModulo; nome: string; descricao: string }[] = [
   { key: 'ESTOQUE_LOTES', nome: 'Estoque e lotes', descricao: 'Rastreabilidade e validade de estoque' },
   { key: 'COMPRAS_FORNECEDORES', nome: 'Compras e fornecedores', descricao: 'Gestão de abastecimento e compras' },
   { key: 'RELATORIOS_AVANCADOS', nome: 'Relatórios avançados', descricao: 'Análises e acompanhamento do negócio' },
+  { key: 'MULTI_DEPOSITOS', nome: 'Multi-depósitos', descricao: 'Estoque e transferências entre depósitos' },
+  { key: 'PORTAL_B2B', nome: 'Portal de pedidos B2B', descricao: 'Catálogo e pedidos empresariais' },
+  { key: 'COMODATO_EQUIPAMENTOS', nome: 'Comodato de equipamentos', descricao: 'Controle de equipamentos cedidos a clientes' },
+  { key: 'VENDEDORES_EXTERNOS', nome: 'Vendedores externos', descricao: 'Carteiras e pedidos comerciais em campo' },
+  { key: 'OPERACAO_OFFLINE', nome: 'Operação offline', descricao: 'Vendas e sincronização com conexão intermitente' },
 ];
 
 export interface SaasModuloEmpresaVisao {id:number;nomeFantasia:string;slug:string;status:StatusEmpresa;planoId:number|null;plano:{id:number;nome:string;modulosPadrao:NomeModulo[]}|null;modulosAtivos:{modulo:NomeModulo;ativo:boolean}[];efetivos:Record<NomeModulo,boolean>}
@@ -237,7 +242,7 @@ export const saasApi = {
 };
 
 /** Commercial presets mirror the backend; unfinished modules cannot be sold. */
-export const PENDENTES: NomeModulo[] = ['PEDIDOS_ATACADO','TABELA_PRECO_VOLUME','ROTAS_CAMINHOES','CREDITO_B2B'];
+export const PENDENTES: NomeModulo[] = ['PEDIDOS_ATACADO','TABELA_PRECO_VOLUME','ROTAS_CAMINHOES','CREDITO_B2B','MULTI_DEPOSITOS','PORTAL_B2B','COMODATO_EQUIPAMENTOS','VENDEDORES_EXTERNOS','OPERACAO_OFFLINE'];
 export const DISPONIVEIS = MODULOS.filter(m=>!PENDENTES.includes(m.key));
 export const PLANOS_PADRAO: Record<TipoPlanoSaas,NomeModulo[]> = {
  VAREJO_BASICO:['CAIXA_PDV','FIADOS'],
