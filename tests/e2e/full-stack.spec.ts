@@ -305,7 +305,15 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   expect(await saldo()).toBe(saldoOriginal-5);
   const reciboPack=a.getByRole('dialog',{name:'Venda realizada'});
   await expect(reciboPack.getByText(/COMPROVANTE NÃO FISCAL/i).first()).toBeVisible();
-  await expect(reciboPack.getByText(/Caixa QA/)).toBeVisible();
+  // The printable receipt is intentionally hidden on screen; printing clones its content.
+  await expect(reciboPack.getByRole('button',{name:'Imprimir comprovante não fiscal',exact:true})).toBeEnabled();
+  await expect(reciboPack.locator('.print-area').getByText(/2× Cerveja Teste Playwright 350ml · Caixa QA/)).toHaveCount(1);
+  await expect(reciboPack.locator('.bf-receipt-print')).toBeHidden();
+  const receiptPackResponse=await request.get(API+'/vendas/'+vendaPackData.id+'/comprovante',{headers:packageHeaders});
+  expect(receiptPackResponse.status()).toBe(200);
+  expect((await receiptPackResponse.json()).itens).toEqual(expect.arrayContaining([
+    expect.objectContaining({descricao:'Cerveja Teste Playwright 350ml',unidade:'Caixa QA',quantidade:2,fatorConversao:2,total:50})
+  ]));
   await a.getByRole('button',{name:'Iniciar nova venda'}).click();
   await a.goto('/'+SLUG+'/vendas');
   await a.getByRole('button',{name:'Detalhes da venda '+vendaPackData.codigoVenda,exact:true}).click();
