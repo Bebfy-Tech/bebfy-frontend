@@ -2,7 +2,7 @@ name: Bebfy Full-stack Browser Integration
 
 on:
   push:
-    branches: [refactor/conexao-backend-chatgpt, refactor/conexao-backend-chatgpt-2, teste-frontend-lucas]
+    branches: [refactor/conexao-backend-chatgpt, refactor/conexao-backend-chatgpt-2, teste-frontend-lucas, refactor/atacado-frontend]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Bebfy-Tech/bebfy-backend
-          ref: teste-backend-lucas
+          ref: ${{ github.ref_name == 'refactor/atacado-frontend' && 'refactor/atacado-backend' || 'teste-backend-lucas' }}
           path: backend
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
