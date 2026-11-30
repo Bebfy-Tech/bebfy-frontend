@@ -152,14 +152,14 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     await a.getByRole('button',{name:'Nova cotação',exact:true}).click();
     const nova=a.getByRole('dialog',{name:'Nova cotação'});
     await nova.getByLabel('Título',{exact:true}).fill('Cotação navegador QA 30');
-    await nova.getByLabel('Produto',{exact:true}).selectOption(String(p.id));
+    await nova.getByRole('combobox',{name:'Produto',exact:true}).selectOption(String(p.id));
     await nova.getByLabel('Unidades de estoque',{exact:true}).fill('8');
     await nova.getByRole('button',{name:'Adicionar produto',exact:true}).click();
     await nova.getByRole('button',{name:'Criar cotação',exact:true}).click();
     const ficha=a.getByRole('dialog',{name:'Cotação de compra'});
     await expect(ficha.getByRole('heading',{name:'Cotação navegador QA 30'})).toBeVisible();
     await ficha.getByRole('button',{name:'Registrar proposta',exact:true}).click();
-    await ficha.getByLabel('Fornecedor',{exact:true}).selectOption(f.id);
+    await ficha.getByRole('combobox',{name:'Fornecedor',exact:true}).selectOption(f.id);
     await ficha.getByLabel(/Custo unitário — Cerveja Teste Playwright/).fill('5,00');
     await ficha.getByLabel('Frete',{exact:true}).fill('4');
     await ficha.getByLabel('Desconto',{exact:true}).fill('2');
