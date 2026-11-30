@@ -1,4 +1,5 @@
 import { DepositoSelect } from '../components/DepositoSelect';
+import {useAuth} from '../contexts/AuthContext';
 import { useRef,useState } from 'react';
 import { Modal,Notice,dinheiro,mensagemErro } from '../components/ui';
 import { comprasApi,saldoItem,valorParcial } from '../services/compras';
@@ -7,6 +8,7 @@ import type { Compra,NovoRecebimento } from '../services/compras';
 type Linha={itemCompraId:string;unidades:number;numeroLote:string;validade:string};
 export function CompraRecebimentoForm({compra,lotes,onClose,onSaved}:{compra:Compra;lotes:boolean;onClose:()=>void;onSaved:(c:Compra)=>void}){
  const [depositoId,setDepositoId]=useState('');
+ const {modules}=useAuth();
  const pendentes=compra.itens.filter(i=>saldoItem(i)>0);
  const [rows,setRows]=useState<Linha[]>(()=>pendentes.map(i=>({itemCompraId:i.id,unidades:saldoItem(i),numeroLote:'',validade:''})));
  const [chave,setChave]=useState(''),[obs,setObs]=useState(''),[gerar,setGerar]=useState(true),[venc,setVenc]=useState(''),[parcelas,setParcelas]=useState(1),[erro,setErro]=useState(''),[busy,setBusy]=useState(false);
@@ -17,8 +19,9 @@ export function CompraRecebimentoForm({compra,lotes,onClose,onSaved}:{compra:Com
  const total=rows.reduce((a,r)=>{const i=pendentes.find(x=>x.id===r.itemCompraId);return a+(i?Math.round(valorParcial(i,r.unidades)*100):0);},0)/100;
  async function submit(e:React.FormEvent){
   e.preventDefault();if(lock.current)return;
+  if(modules.MULTI_DEPOSITOS&&!depositoId){setErro('Selecione o depósito de recebimento.');return;}
   if(!obs.trim()||rows.every(r=>!r.unidades)||rows.some(r=>!Number.isInteger(r.unidades)||r.unidades<0||r.unidades>saldoItem(pendentes.find(i=>i.id===r.itemCompraId)!))||chave&&!/^\d{44}$/.test(chave)||gerar&&total>0&&(!venc||!Number.isInteger(parcelas)||parcelas<1||parcelas>60||Math.round(total*100)<parcelas)){setErro('Confira quantidades, conferência, chave da NF-e e condições de pagamento.');return;}
-  const body:Omit<NovoRecebimento,'chaveOperacao'>={...(depositoId?{depositoId}:{}),itens:rows.filter(r=>r.unidades>0).map(r=>({itemCompraId:r.itemCompraId,unidades:r.unidades,numeroLote:lotes?r.numeroLote.trim()||undefined:undefined,validade:lotes?r.validade||undefined:undefined})),chaveNfe:chave||undefined,observacao:obs.trim(),gerarContaPagar:gerar,vencimento:gerar&&total>0?venc:undefined,parcelas:gerar&&total>0?parcelas:undefined};
+  const body:Omit<NovoRecebimento,'chaveOperacao'>={...(modules.MULTI_DEPOSITOS?{depositoId}:{}),itens:rows.filter(r=>r.unidades>0).map(r=>({itemCompraId:r.itemCompraId,unidades:r.unidades,numeroLote:lotes?r.numeroLote.trim()||undefined:undefined,validade:lotes?r.validade||undefined:undefined})),chaveNfe:chave||undefined,observacao:obs.trim(),gerarContaPagar:gerar,vencimento:gerar&&total>0?venc:undefined,parcelas:gerar&&total>0?parcelas:undefined};
   const json=JSON.stringify(body);if(operation.current?.json!==json)operation.current={json,key:crypto.randomUUID()};
   lock.current=true;setBusy(true);setErro('');try{onSaved(await comprasApi.receber(compra.id,{...body,chaveOperacao:operation.current.key}));}catch(e){setErro(mensagemErro(e));}finally{lock.current=false;setBusy(false);}
  }

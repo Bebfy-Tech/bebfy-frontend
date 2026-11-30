@@ -1,3 +1,5 @@
+import {depositoApi} from '../services/depositos';
+import type {PosicaoVenda} from '../services/depositos';
 import { DepositoSelect } from '../components/DepositoSelect';
 import { LogoComprovante } from '../components/LogoComprovante';
 import {rejeicaoDefinitiva,confirmarAbandonoOperacao} from '../services/operacaoSegura';
@@ -57,10 +59,14 @@ export function PDV(){
   const [receiptError,setReceiptError]=useState('');
   const [receiptLoading,setReceiptLoading]=useState(false);
   const [recebimento,setRecebimento]=useState(false);
-  const [produtos,setProdutos]=useState<Produto[]>([]);
+  const [catalogoBase,setProdutos]=useState<Produto[]>([]);
+  const [posicao,setPosicao]=useState<(PosicaoVenda&{caixaId:string})|null>(null);
+  const multi=modules.MULTI_DEPOSITOS===true;
   const [clientes,setClientes]=useState<Cliente[]>([]);
   const [carrinho,setCarrinho]=useState<ItemCarrinho[]>([]);
   const [caixa,setCaixa]=useState<Caixa|null>(null);
+  const saldoPronto=!multi||!!caixa&&posicao?.caixaId===caixa.id;
+  const produtos=useMemo(()=>{if(!multi)return catalogoBase;const saldos=new Map(posicao?.saldos.map(s=>[s.produtoId,s.disponivel])??[]);return catalogoBase.map(p=>({...p,estoqueAtual:saldoPronto?(saldos.get(p.id)??0):0}));},[multi,catalogoBase,posicao,saldoPronto]);
   const [busca,setBusca]=useState('');
   const [categoria,setCategoria]=useState('');
   const [modo,setModo]=useState<'lista'|'grade'>('lista');
@@ -88,7 +94,7 @@ export function PDV(){
 
   const carregar=useCallback(async()=>{
     if(!user?.funcionarioId)return;
-    setLoading(true);setErro('');
+    setLoading(true);setErro('');if(multi)setPosicao(null);
     try{
       const [catalogo,cli,aberto,opcoes,config]=await Promise.all([
         bebfy.produtos.listar(),bebfy.clientes.listar(),
@@ -98,8 +104,9 @@ export function PDV(){
         }),pagamentosOperacionais.pdv(),api.get<{obrigarCpfClienteVenda:boolean}>('/configuracoes/operacao'),
       ]);
       setProdutos(catalogo.filter(p=>p.ativo));setClientes(cli.filter(c=>c.ativo));setCaixa(aberto);setFormas(opcoes);setExigirDocumento(config.data.obrigarCpfClienteVenda);
+      if(multi&&aberto)setPosicao({...await depositoApi.posicaoVenda(aberto.id),caixaId:aberto.id});
     }catch(e){setErro(mensagemErro(e));}finally{setLoading(false);}
-  },[user?.funcionarioId]);
+  },[user?.funcionarioId,multi]);
   useEffect(()=>{void carregar();},[carregar]);
 
   useEffect(()=>{let active=true;setExtratoCascos(null);setDevolucoes({});setCascosErro('');setCascosLoading(false);
@@ -135,7 +142,7 @@ export function PDV(){
   const restante=(p:Produto,items:ItemCarrinho[]=carrinho)=>Math.max(0,p.estoqueAtual-items.filter(i=>i.produto.id===p.id).reduce((sum,i)=>sum+i.quantidade*fator(i),0));
   const inserir=(p:Produto,isFardo=false,embalagem?:EmbalagemVenda)=>{
     const novo:ItemCarrinho={produto:p,quantidade:1,isFardo,embalagem};
-    if(busy||(!embalagem&&isFardo&&fator(novo)<2)||embalagem&&!embalagem.ativo)return;
+    if(busy||loading||!saldoPronto||(!embalagem&&isFardo&&fator(novo)<2)||embalagem&&!embalagem.ativo)return;
     setCarrinho(curr=>{
       if(restante(p,curr)<fator(novo))return curr;
       const found=curr.find(i=>itemKey(i)===itemKey(novo));
@@ -148,12 +155,12 @@ export function PDV(){
   };
   const changeQty=(item:ItemCarrinho,diff:number)=>setCarrinho(curr=>{
     const atual=produtos.find(p=>p.id===item.produto.id)??item.produto;
-    if(diff>0&&restante(atual,curr)<fator(item))return curr;
+    if(diff>0&&(!saldoPronto||loading||restante(atual,curr)<fator(item)))return curr;
     return curr.map(i=>itemKey(i)===itemKey(item)?{...i,quantidade:Math.max(0,i.quantidade+diff)}:i).filter(i=>i.quantidade>0);
   });
   const fardo=(p:Produto)=>inserir(p,true);
   const bipar=()=>{
-    if(busy||loading)return;
+    if(busy||loading||!saldoPronto)return;
     const q=busca.trim();if(!q)return;
     const p=produtos.find(p=>p.codigoBarras===q||(p.embalagens??[]).some(e=>e.ativo&&e.codigoBarras===q));
     if(!p){setErro('Código de barras não encontrado.');return;}
@@ -178,11 +185,12 @@ export function PDV(){
     if(!user?.funcionarioId||busy)return;
     const v=Number(saldoInicial);if(!Number.isFinite(v)||v<0){setErro('Informe um saldo inicial válido.');return;}
     setBusy(true);setErro('');
-    try{setCaixa(await bebfy.caixa.abrir({operadorId:user.funcionarioId,saldoInicial:v,...(modules.MULTI_DEPOSITOS?{depositoId}:{})}));setSucesso('Caixa aberto.');}
+    try{const aberto=await bebfy.caixa.abrir({operadorId:user.funcionarioId,saldoInicial:v,...(multi?{depositoId}:{})});setCaixa(aberto);setSucesso('Caixa aberto.');if(multi){setPosicao(null);setPosicao({...await depositoApi.posicaoVenda(aberto.id),caixaId:aberto.id});}}
     catch(e){setErro(mensagemErro(e));}finally{setBusy(false);}
   }
   async function finalizar(){
     if(submitting.current||busy||vendaConcluida||!caixa||!user?.funcionarioId||carrinho.length===0)return;
+    if(!tentativa.current&&(!saldoPronto||loading)){setErro('Atualize a disponibilidade do depósito antes de confirmar.');return;}
     setErro('');setSucesso('');
     if(exigirDocumento&&!escolhido?.cpfCnpj){setErro('Selecione um cliente cadastrado com CPF ou CNPJ.');return;}
     if(descontoVal>subtotal){setErro('Desconto não pode ultrapassar subtotal.');return;}
@@ -232,15 +240,15 @@ export function PDV(){
   }
   const novaVenda=()=>{if(receiptLoading)return;setVendaConcluida(null);setComprovante(null);setReceiptError('');setSucesso('');setBusca('');setCategoria('');setPagina(1);requestAnimationFrame(()=>searchRef.current?.focus());};
   const retryReceipt=async()=>{if(!vendaConcluida||receiptLoading)return;setReceiptLoading(true);setReceiptError('');try{setComprovante(await bebfy.vendas.comprovante(vendaConcluida.id));}catch(e){setReceiptError(mensagemErro(e));}finally{setReceiptLoading(false);}};
-  const abrirRecebimento=async()=>{if(!carrinho.length||total<=0||busy||vendaConcluida||formasLoading)return;if(exigirDocumento&&!escolhido?.cpfCnpj){setErro('Selecione um cliente cadastrado com CPF ou CNPJ.');return;}if(descontoVal>subtotal){setErro('Desconto não pode ultrapassar subtotal.');return;}if(entrega==='DELIVERY'&&(!deliveryAtivo||!enderecoEntrega.trim())){setErro('Confira os dados da entrega.');return;}setErro('');setFormasLoading(true);try{const opcoes=await pagamentosOperacionais.pdv();setFormas(opcoes);const inicial=formaInicial(opcoes.filter(f=>podeFiado||f.formaPagamento!=='FIADO'));if(!inicial){setErro('Nenhuma forma de pagamento disponível. Solicite a configuração ao gestor.');return;}setPagamentos([novoPagamento(inicial,String(total))]);setRecebimento(true);}catch(e){setErro(mensagemErro(e));}finally{setFormasLoading(false);}};
+  const abrirRecebimento=async()=>{if(!carrinho.length||total<=0||busy||vendaConcluida||formasLoading||!saldoPronto||loading)return;if(exigirDocumento&&!escolhido?.cpfCnpj){setErro('Selecione um cliente cadastrado com CPF ou CNPJ.');return;}if(descontoVal>subtotal){setErro('Desconto não pode ultrapassar subtotal.');return;}if(entrega==='DELIVERY'&&(!deliveryAtivo||!enderecoEntrega.trim())){setErro('Confira os dados da entrega.');return;}setErro('');setFormasLoading(true);try{const opcoes=await pagamentosOperacionais.pdv();setFormas(opcoes);const inicial=formaInicial(opcoes.filter(f=>podeFiado||f.formaPagamento!=='FIADO'));if(!inicial){setErro('Nenhuma forma de pagamento disponível. Solicite a configuração ao gestor.');return;}setPagamentos([novoPagamento(inicial,String(total))]);setRecebimento(true);}catch(e){setErro(mensagemErro(e));}finally{setFormasLoading(false);}};
   useEffect(()=>{if(recebimento)requestAnimationFrame(()=>pagamentoRef.current?.focus());},[recebimento]);
   const botoesProduto=(p:Produto)=><div className="pdv3-add"><button type="button" aria-label={'Adicionar unidade de '+p.nome} onClick={()=>inserir(p)} disabled={busy||restante(p)<1} className="pdv3-primary"><Plus size={15}/> {p.unidadeMedida||'UN'}</button>{Number(p.fardoQuantidade)>1&&<button type="button" aria-label={'Adicionar fardo de '+p.nome} onClick={()=>fardo(p)} disabled={busy||restante(p)<Number(p.fardoQuantidade)} className="pdv3-secondary"><Boxes size={15}/> {p.unidadeEmbalagemSigla||'FD'}</button>}{!!p.embalagens?.some(e=>e.ativo)&&<select className="pdv3-pack-select" aria-label={'Adicionar embalagem de '+p.nome} value="" disabled={busy} onChange={ev=>{const e=p.embalagens?.find(x=>x.id===ev.target.value);if(e)inserir(p,false,e);}}><option value="">Embalagens</option>{p.embalagens.filter(e=>e.ativo).map(e=><option key={e.id} value={e.id} disabled={restante(p)<e.fatorConversao}>{e.nome} ({e.fatorConversao} un.) · {dinheiro(e.precoVenda)}</option>)}</select>}</div>;
   const foto=(p:Produto)=><div className="pdv3-photo"><ProdutoFoto produtoId={String(p.id)} editable={false}/></div>;
   return <div className="bf-pdv pdv3">
-    <header className="pdv3-header"><span className="pdv3-title-icon"><ShoppingCart size={24}/></span><div className="pdv3-heading"><h1>Frente de Caixa</h1><p>Venda rápida e atendimento ao cliente · {user?.nome} · {empresa?.nomeFantasia}</p></div>
+    <header className="pdv3-header"><span className="pdv3-title-icon"><ShoppingCart size={24}/></span><div className="pdv3-heading"><h1>Frente de Caixa</h1><p>Venda rápida e atendimento ao cliente · {user?.nome} · {empresa?.nomeFantasia}{multi&&caixa?' · '+(posicao?.nome??'Consultando depósito…'):''}</p></div>
       <span className={'pdv3-status '+(caixa?'open':'closed')}>● {caixa?'Caixa aberto':'Caixa fechado'}</span><button type="button" onClick={()=>void carregar()} disabled={loading||busy} className="pdv3-secondary" aria-label="Atualizar catálogo" title="Atualizar catálogo"><RefreshCcw size={16} className={loading?'animate-spin':''}/></button><Link to={tenantPath('vendas')} className="pdv3-secondary">Histórico de vendas</Link>
     </header>
-    <Notice message={erro}/><Notice message={sucesso} success/>
+    <Notice message={erro}/><Notice message={sucesso} success/>{multi&&caixa&&!saldoPronto&&!loading&&<Notice message="Saldo do depósito indisponível. Atualize o catálogo antes de vender."/>}
     {loading&&!produtos.length?<div className="pdv3-panel pdv3-empty">Carregando PDV...</div>:!caixa?
       <section className="pdv3-panel pdv3-open"><Wallet size={34}/><h2>Abra o caixa para começar</h2><p>Informe o valor inicial disponível em espécie.</p><DepositoSelect value={depositoId} onChange={setDepositoId} operacao="venda" disabled={busy}/><label className="pdv3-field">Saldo inicial (R$)<MoneyInput value={saldoInicial} onValue={setSaldoInicial}/></label><button type="button" disabled={busy} className="pdv3-primary" onClick={()=>void abrirCaixa()}>{busy?'Abrindo...':'Abrir meu caixa'}</button></section>
     :<div className="pdv3-grid">
@@ -267,7 +275,7 @@ export function PDV(){
         {cascosAtivo&&clienteId&&<details className="pdv3-field"><summary>Devolução de vasilhames por tipo</summary>{cascosLoading?<p>Consultando saldo...</p>:cascosErro?<p className="pdv3-note">{cascosErro}</p>:extratoCascos&&<>{[...extratoCascos.saldos.map(t=>({key:String(t.id),nome:t.nome})),...Array.from(novosCascos.keys()).filter(id=>!extratoCascos.saldos.some(t=>t.id===id)).map(id=>({key:String(id),nome:'Tipo #'+id+' (nesta venda)'})),...(extratoCascos.legado>0?[{key:'legado',nome:'Saldo antigo não classificado'}]:[])].map(t=><label className="pdv3-field" key={t.key}>{t.nome} · até {saldoCasco(t.key)} un.<input type="number" min={0} step={1} max={saldoCasco(t.key)} value={devolucoes[t.key]??'0'} onChange={e=>setDevolucoes(d=>({...d,[t.key]:e.target.value}))}/></label>)}<p className="pdv3-note">O saldo inclui os cascos desta venda. Confira o tipo efetivamente recebido.</p></>}</details>}
         <div className="pdv3-totals"><div><span>Subtotal</span><strong>{dinheiro(subtotal)}</strong></div>{descontoVal>0&&<div><span>Desconto</span><strong>− {dinheiro(descontoVal)}</strong></div>}{entregaVal>0&&<div><span>Entrega</span><strong>{dinheiro(entregaVal)}</strong></div>}</div>
        </div>
-       <footer className="pdv3-sale-footer"><div className="pdv3-total"><span>TOTAL A RECEBER</span><strong>{dinheiro(total)}</strong></div><button type="button" className="pdv3-primary pdv3-receive" onClick={()=>void abrirRecebimento()} disabled={busy||!carrinho.length||total<=0}><CreditCard size={20}/> Receber venda</button></footer>
+       <footer className="pdv3-sale-footer"><div className="pdv3-total"><span>TOTAL A RECEBER</span><strong>{dinheiro(total)}</strong></div><button type="button" className="pdv3-primary pdv3-receive" onClick={()=>void abrirRecebimento()} disabled={busy||loading||!saldoPronto||!carrinho.length||total<=0}><CreditCard size={20}/> Receber venda</button></footer>
       </section>
     </div>}
     {recebimento&&<Modal title="Recebimento da venda" busy={busy} onClose={()=>{if(!busy&&confirmarAbandonoOperacao(Boolean(tentativa.current))){tentativa.current=null;setRecebimento(false);}}}>
