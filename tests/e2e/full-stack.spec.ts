@@ -489,6 +489,81 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(a.getByRole('region',{name:'Central de notificações'})).toBeVisible();
   await a.getByRole('region',{name:'Central de notificações'}).getByRole('button',{name:'Fechar',exact:true}).click();
 
+  // Stage 27: central catalogue is administered in a separate authenticated browser.
+  const catalogContext=await browser.newContext({viewport:{width:1440,height:900}});
+  await catalogContext.addInitScript(token=>localStorage.setItem('@Bebfy:saasToken',token),platformToken);
+  const cp=await catalogContext.newPage();
+  const makeGtin=(base:string)=>base+String((10-base.split('').reverse().reduce((sum,n,i)=>sum+Number(n)*(i%2?1:3),0)%10)%10);
+  const baseGtin=makeGtin('789000002701'),packGtin=makeGtin('789000002702'),suggestGtin=makeGtin('789000002703');
+  const fillBebida=async(d:import('@playwright/test').Locator,nome:string,gtin:string)=>{
+    for(const [label,value] of [['Nome',nome],['Marca','Marca QA Browser'],['Fabricante','Fabricante QA Browser'],['Categoria','Bebidas QA Browser'],['Volume (ml)','350'],['GTIN da unidade',gtin]]){
+      await d.getByLabel(label,{exact:true}).fill(value);
+    }
+  };
+  await cp.goto('/SaaS/painel');
+  await cp.getByRole('button',{name:'Catálogo de Bebidas',exact:true}).click();
+  await expect(cp.getByRole('heading',{name:'Catálogo de Bebidas Bebfy'})).toBeVisible();
+  await cp.getByRole('button',{name:'Nova bebida',exact:true}).click();
+  const editor=cp.getByRole('dialog',{name:'Nova bebida',exact:true});
+  await fillBebida(editor,'Bebida Catálogo QA Browser',baseGtin);
+  await editor.getByRole('button',{name:'Adicionar embalagem',exact:true}).click();
+  await editor.getByLabel('nome embalagem 1',{exact:true}).fill('Caixa Catálogo QA');
+  await editor.getByLabel('codigo embalagem 1',{exact:true}).fill(packGtin);
+  await editor.getByLabel('fator embalagem 1',{exact:true}).fill('12');
+  await editor.getByRole('button',{name:'Salvar bebida',exact:true}).click();
+  await expect(cp.getByText('Catálogo atualizado.',{exact:true})).toBeVisible();
+  await expect(cp.getByRole('row').filter({hasText:'Bebida Catálogo QA Browser'})).toBeVisible();
+
+  await a.goto('/'+SLUG+'/produtos');
+  await a.getByRole('button',{name:'Buscar no catálogo Bebfy',exact:true}).click();
+  const catalog=a.getByRole('dialog',{name:'Buscar no catálogo Bebfy',exact:true});
+  await catalog.getByLabel('Buscar no catálogo',{exact:true}).fill(packGtin);
+  await catalog.getByRole('button',{name:'Pesquisar',exact:true}).click();
+  const row=catalog.getByRole('row').filter({hasText:'Bebida Catálogo QA Browser'});
+  await row.getByRole('button',{name:'Adicionar',exact:true}).click();
+  const imp=a.getByRole('dialog',{name:'Adicionar ao meu catálogo',exact:true});
+  await imp.getByLabel('Preço de custo',{exact:true}).fill('3.50');
+  await imp.getByLabel('Preço de varejo',{exact:true}).fill('5.75');
+  await imp.getByLabel('Estoque inicial (un.)',{exact:true}).fill('24');
+  await imp.getByLabel('Estoque mínimo',{exact:true}).fill('4');
+  await imp.getByRole('checkbox',{name:'Caixa Catálogo QA · 12 un.'}).check();
+  await imp.getByLabel('Preço da embalagem',{exact:true}).fill('60');
+  await imp.getByRole('button',{name:'Importar produto',exact:true}).click();
+  await expect(catalog.getByText('Produto importado.',{exact:true})).toBeVisible();
+  await expect(row.getByText('Já importada',{exact:true})).toBeVisible();
+  await expect(row.getByRole('button',{name:'Adicionar',exact:true})).toBeDisabled();
+  const importedResponse=await request.get(API+'/produtos',{headers});
+  expect(importedResponse.status()).toBe(200);
+  const imported=(await importedResponse.json()).find((p:any)=>p.codigoBarras===baseGtin);
+  expect(imported).toMatchObject({nome:'Bebida Catálogo QA Browser',estoqueAtual:24,estoqueMinimo:4});
+  expect(Number(imported.precoCusto)).toBe(3.5);
+  expect(Number(imported.precoVendaVarejo)).toBe(5.75);
+  expect(imported.embalagens).toEqual(expect.arrayContaining([expect.objectContaining({codigoBarras:packGtin,fatorConversao:12})]));
+  expect(Number(imported.embalagens.find((e:any)=>e.codigoBarras===packGtin).precoVenda)).toBe(60);
+
+  await catalog.getByRole('button',{name:'Sugerir bebida',exact:true}).click();
+  const suggest=a.getByRole('dialog',{name:'Sugerir bebida',exact:true});
+  await fillBebida(suggest,'Sugestão Catálogo QA Browser',suggestGtin);
+  await suggest.getByRole('button',{name:'Enviar sugestão',exact:true}).click();
+  await expect(catalog.getByText('Sugestão enviada para revisão.',{exact:true})).toBeVisible();
+  await catalog.getByRole('button',{name:'Minhas sugestões',exact:true}).click();
+  await expect(catalog.getByRole('row').filter({hasText:'Sugestão Catálogo QA Browser'}).getByText('PENDENTE',{exact:true})).toBeVisible();
+  await cp.getByRole('button',{name:'Sugestões',exact:true}).click();
+  const suggestionRow=cp.getByRole('row').filter({hasText:'Sugestão Catálogo QA Browser'});
+  await suggestionRow.getByRole('button',{name:'Revisar',exact:true}).click();
+  const review=cp.getByRole('dialog',{name:'Revisar sugestão',exact:true});
+  await expect(review.getByLabel('GTIN da unidade',{exact:true})).toHaveValue(suggestGtin);
+  await review.getByRole('button',{name:'Aprovar e publicar',exact:true}).click();
+  await expect(suggestionRow.getByText('APROVADA',{exact:true})).toBeVisible();
+  await catalog.getByRole('button',{name:'Bebidas',exact:true}).click();
+  await catalog.getByLabel('Buscar no catálogo',{exact:true}).fill(suggestGtin);
+  await catalog.getByRole('button',{name:'Pesquisar',exact:true}).click();
+  await expect(catalog.getByRole('row').filter({hasText:'Sugestão Catálogo QA Browser'})).toBeVisible();
+  await testInfo.attach('catalogo-cliente-desktop',{body:await a.screenshot(),contentType:'image/png'});
+  await testInfo.attach('catalogo-admin-desktop',{body:await cp.screenshot(),contentType:'image/png'});
+  await catalog.getByRole('button',{name:'Fechar janela',exact:true}).click();
+  await catalogContext.close();
+
   // A second session cannot silently evict the first.
   const contextB = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const b = await contextB.newPage();
@@ -542,6 +617,15 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
   await expect(page.getByRole('navigation',{name:'Caminho da tela'}).locator('[aria-current="page"]')).toHaveText('Produtos');
   await expect(page.locator('.bf-shell-header')).toHaveCount(0);
   await expect(page.getByRole('button',{name:/^Notificações:/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Buscar no catálogo Bebfy',exact:true}).click();
+  const mobileCatalog=page.getByRole('dialog',{name:'Buscar no catálogo Bebfy',exact:true});
+  await mobileCatalog.getByLabel('Buscar no catálogo',{exact:true}).fill('Bebida Catálogo QA Browser');
+  await mobileCatalog.getByRole('button',{name:'Pesquisar',exact:true}).click();
+  await expect(mobileCatalog.getByRole('row').filter({hasText:'Bebida Catálogo QA Browser'}).getByText('Já importada',{exact:true})).toBeVisible();
+  const catalogWidth=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  expect(catalogWidth.scroll).toBeLessThanOrEqual(catalogWidth.viewport+4);
+  await testInfo.attach('catalogo-cliente-mobile',{body:await page.screenshot(),contentType:'image/png'});
+  await mobileCatalog.getByRole('button',{name:'Fechar janela',exact:true}).click();
   await page.getByRole('button', { name: 'Abrir navegação' }).click();
   await page.getByRole('link', { name: /Frente de caixa/i }).click();
   await expect(page.getByRole('heading', { name: 'Frente de Caixa' })).toBeVisible();
