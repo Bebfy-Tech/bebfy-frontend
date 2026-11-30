@@ -138,6 +138,59 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   expect(supplier?.endereco).toBe('Rua QA, 123');
   expect(supplier?.inscricaoEstadual).toBe('IE-TESTE-001');
 
+  await test.step('30: cotação real, proposta, conversão e reposição no navegador',async()=>{
+    const h={'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior};
+    const refsResponse=await request.get(API+'/compras/referencias',{headers:h});
+    expect(refsResponse.status()).toBe(200);
+    const refs=await refsResponse.json();
+    const p=refs.produtos.find((x:{nome:string})=>x.nome==='Cerveja Teste Playwright 350ml');
+    const f=refs.fornecedores.find((x:{razaoSocial:string})=>x.razaoSocial==='Distribuidora Fornecedor QA');
+    expect(p).toBeTruthy();expect(f).toBeTruthy();
+    await a.goto('/'+SLUG+'/compras');
+    await expect(a.getByRole('heading',{name:'Gestão de Compras',exact:true})).toBeVisible();
+    await a.getByRole('button',{name:'Cotações',exact:true}).click();
+    await a.getByRole('button',{name:'Nova cotação',exact:true}).click();
+    const nova=a.getByRole('dialog',{name:'Nova cotação'});
+    await nova.getByLabel('Título',{exact:true}).fill('Cotação navegador QA 30');
+    await nova.getByLabel('Produto',{exact:true}).selectOption(String(p.id));
+    await nova.getByLabel('Unidades de estoque',{exact:true}).fill('8');
+    await nova.getByRole('button',{name:'Adicionar produto',exact:true}).click();
+    await nova.getByRole('button',{name:'Criar cotação',exact:true}).click();
+    const ficha=a.getByRole('dialog',{name:'Cotação de compra'});
+    await expect(ficha.getByRole('heading',{name:'Cotação navegador QA 30'})).toBeVisible();
+    await ficha.getByRole('button',{name:'Registrar proposta',exact:true}).click();
+    await ficha.getByLabel('Fornecedor',{exact:true}).selectOption(f.id);
+    await ficha.getByLabel(/Custo unitário — Cerveja Teste Playwright/).fill('5,00');
+    await ficha.getByLabel('Frete',{exact:true}).fill('4');
+    await ficha.getByLabel('Desconto',{exact:true}).fill('2');
+    await ficha.getByRole('button',{name:'Salvar proposta',exact:true}).click();
+    await expect(ficha.getByRole('row').filter({hasText:f.razaoSocial})).toContainText(/42,00/);
+    await ficha.getByRole('button',{name:'Escolher',exact:true}).click();
+    await ficha.getByLabel('Justificativa',{exact:true}).fill('Proposta conferida no navegador');
+    await ficha.getByRole('button',{name:'Aprovar e gerar pedido',exact:true}).click();
+    await expect(ficha.getByRole('button',{name:'Abrir pedido gerado',exact:true})).toBeVisible();
+    await ficha.getByRole('button',{name:'Abrir pedido gerado',exact:true}).click();
+    await expect(a.getByRole('heading',{name:/Pedido #/})).toBeVisible();
+    await expect(a.getByRole('button',{name:'Confirmar pedido',exact:true})).toBeVisible();
+    const cotResponse=await request.get(API+'/compras-avancadas/cotacoes',{headers:h});
+    expect(cotResponse.status()).toBe(200);
+    const c=(await cotResponse.json()).itens.find((x:{titulo:string})=>x.titulo==='Cotação navegador QA 30');
+    expect(c.status).toBe('CONVERTIDA');
+    const pedidoResponse=await request.get(API+'/compras/'+c.compraId,{headers:h});
+    expect(pedidoResponse.status()).toBe(200);
+    const pedido=await pedidoResponse.json();expect(pedido.status).toBe('RASCUNHO');expect(Number(pedido.total)).toBe(42);expect(pedido.itens[0].unidades).toBe(8);
+    await a.getByRole('button',{name:'Compras / Pedido',exact:true}).click();
+    await a.getByRole('button',{name:'Reposição',exact:true}).click();
+    await expect(a.getByRole('heading',{name:'Reposição planejada',exact:true})).toBeVisible();
+    await expect(a.getByRole('row').filter({hasText:p.nome})).toBeVisible();
+    await a.setViewportSize({width:393,height:851});
+    await expect(a.getByRole('heading',{name:'Reposição planejada',exact:true})).toBeVisible();
+    await testInfo.attach('compras-avancadas-mobile',{body:await a.screenshot(),contentType:'image/png'});
+    await a.setViewportSize({width:1440,height:900});
+    await a.getByRole('button',{name:'Desempenho de fornecedores',exact:true}).click();
+    await expect(a.getByRole('heading',{name:'Desempenho dos fornecedores',exact:true})).toBeVisible();
+  });
+
   // SaaS toggle must immediately govern both tenant navigation and server APIs.
   const adminLogin = await request.post(API+'/saas/auth/login', {
     data: { codigo: Number(process.env.E2E_SAAS_CODE), senha: process.env.E2E_SAAS_PASSWORD },
@@ -172,6 +225,8 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       headers:{'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior},
     });
     expect(denied.status()).toBe(403);
+    const cotacaoNegada=await request.get(API+'/compras-avancadas/cotacoes',{headers:{'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior}});
+    expect(cotacaoNegada.status()).toBe(403);
   } finally {
     const restored = await request.patch(moduleToggle,{
       headers:adminHeaders,data:{modulo:'COMPRAS_FORNECEDORES',ativo:true},
