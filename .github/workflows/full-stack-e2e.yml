@@ -39,6 +39,8 @@ jobs:
       BEBFY_TEST_OWNER_PASSWORD: '12345'
       BEBFY_TEST_OWNER_NAME: Operador QA
       BEBFY_TEST_PHONE: '62999999999'
+      BEBFY_MULTI_DEPOSITOS_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
+      VITE_MULTI_DEPOSITOS_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       VITE_API_URL: http://localhost:3000
       E2E_API_URL: http://localhost:3000
       E2E_BASE_URL: http://localhost:4173

@@ -633,75 +633,6 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
   const width = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, viewport: window.innerWidth }));
   expect(width.scroll).toBeLessThanOrEqual(width.viewport + 4);
 
-  if(process.env.GITHUB_REF_NAME==='refactor/atacado-frontend'){
-    await test.step('28: interface mobile de depósitos, bloqueio real e estado controlado',async()=>{
-      const token=await page.evaluate(()=>localStorage.getItem('@Bebfy:token'));
-      const denied=await request.get(API+'/depositos',{headers:{'x-tenant':SLUG,Authorization:'Bearer '+token}});
-      expect(denied.status()).toBe(403);
-      await page.goto('/'+SLUG+'/depositos');
-      await expect(page.getByRole('heading',{name:'Módulo não disponível',exact:true})).toBeVisible();
-      // The feature is intentionally unavailable commercially. Intercept ONLY in this
-      // browser context, without altering any real module or warehouse data.
-      const deposito={id:'qa-deposito',codigo:'QA',nome:'Depósito QA',endereco:null,responsavel:'Responsável QA',principal:true,ativo:true,permiteVenda:true,permiteCompra:true,quantidade:30,reservada:5,valor:60};
-      const origin={id:deposito.id,nome:deposito.nome,codigo:deposito.codigo};
-      const dest={id:'qa-destino',nome:'Depósito destino QA',codigo:'DST'};
-      let situacao='EM_TRANSITO',recebida=0;
-      const transferencia=()=>({id:'qa-transferencia',origemId:origin.id,destinoId:dest.id,origem:origin,destino:dest,status:situacao,atualizadoEm:'2026-11-30T12:00:00.000Z',criadoEm:'2026-11-30T12:00:00.000Z',itens:[{produtoId:9001,quantidade:10,recebida,produto:{id:9001,nome:'Bebida QA depósito'}}],eventos:[]});
-      const cors={'access-control-allow-origin':new URL(page.url()).origin,'access-control-allow-headers':'authorization,content-type,x-tenant','access-control-allow-methods':'GET,PATCH,POST,OPTIONS'};
-      await page.route(API+'/auth/modulos',async route=>{const response=await route.fetch();const body=await response.json();await route.fulfill({response,json:{...body,modulos:{...body.modulos,MULTI_DEPOSITOS:true}}})});
-      await page.route(API+'/depositos**',async route=>{
-        const url=new URL(route.request().url()),path=url.pathname,method=route.request().method();
-        if(method==='OPTIONS'){await route.fulfill({status:204,headers:cors});return}
-        let data:unknown;
-        if(path==='/depositos/resumo')data={depositosAtivos:2,fisico:30,reservado:5,disponivel:25,emTransito:10-recebida,pendentes:1,valorEstoque:60,depositos:[deposito,{...deposito,...dest,principal:false,quantidade:0,reservada:0}]};
-        else if(path==='/depositos/saldos'){const filtro=url.searchParams.get('q');const itens=filtro&&filtro!=='Bebida QA'?[]:[{depositoId:deposito.id,produtoId:9001,quantidade:30,reservada:5,disponivel:25,deposito:origin,produto:{id:9001,nome:'Bebida QA depósito',codigoBarras:'123456',precoCusto:2}}];data={total:itens.length,pagina:1,limite:50,itens}}
-        else if(path==='/depositos/transferencias')data={total:1,pagina:1,limite:20,itens:[transferencia()]};
-        else if(path==='/depositos/transferencias/qa-transferencia'){
-          if(method==='PATCH'){const dto=route.request().postDataJSON();expect(dto.acao).toBe('RECEBER');expect(dto.itens).toEqual([{produtoId:9001,quantidade:4}]);recebida=4;situacao='PARCIAL'}
-          data=transferencia();
-        }else if(path==='/depositos')data=[deposito,{...deposito,...dest,principal:false}];
-        else{await route.fulfill({status:404,headers:cors,json:{message:'Rota de teste não prevista'}});return}
-        await route.fulfill({status:200,headers:cors,json:data});
-      });
-      try{
-        await page.reload();
-        await expect(page.getByRole('heading',{name:'Gestão de depósitos',exact:true})).toBeVisible();
-        await expect(page.getByRole('row').filter({hasText:'Depósito QA'})).toContainText('Responsável QA');
-        await page.getByRole('button',{name:'Posição de estoque',exact:true}).click();
-        await page.getByLabel('Filtrar depósito').selectOption(deposito.id);
-        await expect(page.getByRole('row').filter({hasText:'Bebida QA depósito'})).toContainText('25');
-        await page.getByLabel('Pesquisar produto').fill('Bebida QA');
-        await page.getByRole('button',{name:'Buscar',exact:true}).click();
-        await expect(page.getByRole('row').filter({hasText:'Bebida QA depósito'})).toBeVisible();
-        await expect(page.getByRole('button',{name:'Imprimir relatório'})).toBeEnabled();
-        const mobileWidth=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
-        expect(mobileWidth.scroll).toBeLessThanOrEqual(mobileWidth.viewport+4);
-        await testInfo.attach('depositos-mobile',{body:await page.screenshot(),contentType:'image/png'});
-        await page.getByRole('button',{name:'Transferências',exact:true}).click();
-        await page.getByRole('button',{name:'Consultar',exact:true}).click();
-        const dialog=page.getByRole('dialog',{name:'Detalhes da transferência'});
-        await expect(dialog).toContainText('Em trânsito');
-        await dialog.getByRole('button',{name:'Receber',exact:true}).click();
-        await dialog.getByLabel('Receber Bebida QA depósito').fill('4');
-        await dialog.getByRole('button',{name:'Confirmar receber',exact:true}).click();
-        await expect(dialog).toContainText('Recebimento parcial');
-        await dialog.getByRole('button',{name:'Fechar janela'}).click();
-        await expect(page.getByRole('row').filter({hasText:'Recebimento parcial'})).toBeVisible();
-        // Desktop viewport with the same authenticated browser and isolated responses.
-        await page.setViewportSize({width:1440,height:900});
-        await page.getByRole('button',{name:'Depósitos',exact:true}).click();
-        await expect(page.getByRole('heading',{name:'Gestão de depósitos'})).toBeVisible();
-        await testInfo.attach('depositos-desktop',{body:await page.screenshot(),contentType:'image/png'});
-      }finally{
-        await page.unroute(API+'/depositos**');
-        await page.unroute(API+'/auth/modulos');
-        await page.setViewportSize({width:393,height:851});
-        await page.reload();
-      }
-      await expect(page.getByRole('heading',{name:'Módulo não disponível',exact:true})).toBeVisible();
-    });
-  }
-
   // Stage 24 runs after the operational journey, using the same disposable CI
   // database. Terms publication is intentionally last because it gates all tenants.
   const db = new URL(process.env.DATABASE_URL || 'postgresql://invalid/invalid');
@@ -900,6 +831,105 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
     await setLogo({base64:null,exibir:false});
     expect(await get(logoPath)).toEqual({base64:null,exibir:false});
   });
+
+  if(process.env.BEBFY_MULTI_DEPOSITOS_ENABLED==='true'){
+    await test.step('28: ativação real, operação por depósito, proteção comercial e interface responsiva',async()=>{
+      const slug='qa-depositos-28';
+      const tenant=(await post('/saas/admin/empresas',{nome:'Distribuidora QA depósitos',documento:'98765432000279',subdominio:slug,email:'depositos28@bebfy.invalid',telefone:'62999999999',planoId:plan.id,nomeResponsavel:'Gestor QA depósitos',cpfResponsavel:'12345678908',senhaInicial:SENHA_ROTACIONADA})).empresa;
+      const path='/saas/admin/empresas/'+tenant.id+'/modulos';
+      const first=await post('/auth/login',{login:'1',senha:SENHA_ROTACIONADA},{'x-tenant':slug},200);
+      const auth=await post('/auth/primeiro-acesso/alterar-senha',{tokenTroca:first.tokenTroca,senhaAtual:SENHA_ROTACIONADA,novaSenha:SENHA_ROTACIONADA+'-28',confirmarNovaSenha:SENHA_ROTACIONADA+'-28'},{'x-tenant':slug},200);
+      const h={'x-tenant':slug,Authorization:'Bearer '+auth.access_token};
+      const browser=page.context().browser();if(!browser)throw Error('Browser indisponível');
+      const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+      await ctx.addInitScript(session=>{localStorage.setItem('@Bebfy:token',session.access_token);localStorage.setItem('@Bebfy:user',JSON.stringify(session.usuario));localStorage.setItem('@Bebfy:empresa',JSON.stringify(session.empresa));},auth);
+      const qa=await ctx.newPage();
+      try{
+        expect((await request.get(API+'/depositos',{headers:h})).status()).toBe(403);
+        await qa.goto('/'+slug+'/depositos');
+        await expect(qa.getByRole('heading',{name:'Módulo não disponível'})).toBeVisible();
+        await patch(path,{modulo:'MULTI_DEPOSITOS',ativo:true});
+        expect((await get('/auth/modulos',h)).modulos.MULTI_DEPOSITOS).toBe(true);
+        const principal=(await get('/depositos',h)).find((d:{principal:boolean})=>d.principal);
+        expect(principal).toBeTruthy();
+        await qa.reload();
+        await expect(qa.getByRole('heading',{name:'Gestão de depósitos',exact:true})).toBeVisible();
+        await qa.getByRole('button',{name:'Novo depósito'}).click();
+        const editor=qa.getByRole('dialog',{name:'Novo depósito'});
+        await editor.getByLabel('Código',{exact:true}).fill('AUX28');
+        await editor.getByLabel('Nome',{exact:true}).fill('Auxiliar QA 28');
+        await editor.getByRole('button',{name:'Salvar depósito'}).click();
+        await expect(qa.getByRole('row').filter({hasText:'Auxiliar QA 28'})).toBeVisible();
+        const aux=(await get('/depositos',h)).find((d:{codigo:string})=>d.codigo==='AUX28');
+        expect(aux).toBeTruthy();
+        await patch(path,{modulo:'MULTI_DEPOSITOS',ativo:false},admin,409);
+        await patch(path,{modulo:'ESTOQUE_LOTES',ativo:false},admin,409);
+        expect((await get('/auth/modulos',h)).modulos.MULTI_DEPOSITOS).toBe(true);
+        expect((await request.delete(API+path+'/MULTI_DEPOSITOS',{headers:admin})).status()).toBe(409);
+        // Use the actual product form, preserving tenant units and catalog defaults.
+        await qa.goto('/'+slug+'/produtos');
+        await qa.getByRole('button',{name:'Novo produto',exact:true}).click();
+        await qa.locator('#produto-nome').fill('Bebida QA depósito real');
+        await qa.getByLabel('Unidade de estoque').selectOption({label:'UN — Unidade'});
+        await qa.getByRole('button',{name:'Comercial',exact:true}).click();
+        await qa.locator('#produto-precoVendaVarejo').fill('10,00');
+        await qa.getByRole('button',{name:'Estoque',exact:true}).click();
+        await qa.locator('#produto-estoqueAtual').fill('30');
+        await qa.getByRole('button',{name:'Salvar produto'}).click();
+        await expect(qa.getByText('Produto salvo com sucesso.')).toBeVisible();
+        const produto=(await get('/produtos',h)).find((p:{nome:string})=>p.nome==='Bebida QA depósito real');
+        expect(produto.estoqueAtual).toBe(30);
+        await qa.goto('/'+slug+'/depositos');
+        await qa.getByRole('button',{name:'Transferências',exact:true}).click();
+        await qa.getByRole('button',{name:'Nova transferência',exact:true}).click();
+        const form=qa.getByRole('dialog',{name:'Nova transferência'});
+        await form.getByLabel('Origem',{exact:true}).selectOption(principal.id);
+        await form.getByLabel('Destino',{exact:true}).selectOption(aux.id);
+        await form.getByLabel('Buscar produto ou código de barras').fill('Bebida QA depósito real');
+        await form.getByRole('button',{name:/Bebida QA depósito real/}).click();
+        await form.getByLabel('Quantidade Bebida QA depósito real').fill('10');
+        await form.getByRole('button',{name:'Solicitar transferência'}).click();
+        await expect(qa.getByRole('row').filter({hasText:'Solicitada'})).toBeVisible();
+        await qa.getByRole('button',{name:'Consultar',exact:true}).click();
+        const dialog=qa.getByRole('dialog',{name:'Detalhes da transferência'});
+        for(const [acao,situacao] of [['Aprovar','Aprovada'],['Separar','Separada'],['Despachar','Em trânsito']]){
+          await dialog.getByRole('button',{name:acao,exact:true}).click();
+          await dialog.getByRole('button',{name:'Confirmar '+acao.toLowerCase(),exact:true}).click();
+          await expect(dialog.getByText(new RegExp('^'+situacao+' ·'))).toBeVisible();
+        }
+        await dialog.getByRole('button',{name:'Receber',exact:true}).click();
+        await dialog.getByLabel('Receber Bebida QA depósito real').fill('4');
+        await dialog.getByRole('button',{name:'Confirmar receber',exact:true}).click();
+        await expect(dialog.getByText(/^Recebimento parcial ·/)).toBeVisible();
+        expect((await get('/depositos/resumo',h)).emTransito).toBe(6);
+        await dialog.getByRole('button',{name:'Receber',exact:true}).click();
+        await dialog.getByRole('button',{name:'Confirmar receber',exact:true}).click();
+        await expect(dialog.getByText(/^Recebida ·/)).toBeVisible();
+        await dialog.getByRole('button',{name:'Fechar janela'}).click();
+        await qa.getByRole('button',{name:'Posição de estoque',exact:true}).click();
+        await qa.getByLabel('Filtrar depósito').selectOption(aux.id);
+        await expect(qa.getByRole('row').filter({hasText:produto.nome})).toContainText('10');
+        await expect(qa.getByRole('button',{name:'Imprimir relatório'})).toBeEnabled();
+        expect((await get('/depositos/resumo',h)).fisico).toBe(30);
+        expect((await get('/depositos/resumo',h)).emTransito).toBe(0);
+        await testInfo.attach('depositos-real-desktop',{body:await qa.screenshot(),contentType:'image/png'});
+        await qa.setViewportSize({width:393,height:851});
+        const width=await qa.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+        expect(width.scroll).toBeLessThanOrEqual(width.viewport+4);
+        await testInfo.attach('depositos-real-mobile',{body:await qa.screenshot(),contentType:'image/png'});
+        await qa.goto('/'+slug+'/pdv');
+        await expect(qa.getByRole('heading',{name:'Frente de Caixa'})).toBeVisible();
+        await qa.getByLabel('Depósito da operação').selectOption(aux.id);
+        await qa.getByRole('button',{name:'Abrir meu caixa'}).click();
+        await expect(qa.getByText('Caixa aberto.',{exact:true})).toBeVisible();
+        await expect(qa.getByText(/Auxiliar QA 28/)).toBeVisible();
+        const caixa=(await get('/caixa',h)).find((c:{status:string})=>c.status==='ABERTO');
+        expect(caixa.depositoId).toBe(aux.id);
+        expect((await get('/depositos/posicao-venda/'+caixa.id,h)).saldos).toContainEqual({produtoId:produto.id,disponivel:10});
+        expect((await request.get(API+'/depositos/posicao-venda/'+caixa.id,{headers})).status()).toBeGreaterThanOrEqual(400);
+      }finally{await ctx.close()}
+    });
+  }
 
   await test.step('24.6 termos obrigatórios, versões e aceites independentes',async()=>{
     await page.goto('/'+SLUG+'/ajuda');
