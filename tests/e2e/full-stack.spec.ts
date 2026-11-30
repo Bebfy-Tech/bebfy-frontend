@@ -844,6 +844,7 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
       const ctx=await browser.newContext({viewport:{width:1440,height:900}});
       await ctx.addInitScript(session=>{localStorage.setItem('@Bebfy:token',session.access_token);localStorage.setItem('@Bebfy:user',JSON.stringify(session.usuario));localStorage.setItem('@Bebfy:empresa',JSON.stringify(session.empresa));},auth);
       const qa=await ctx.newPage();
+      qa.setDefaultTimeout(15000);qa.setDefaultNavigationTimeout(30000);
       try{
         expect((await request.get(API+'/depositos',{headers:h})).status()).toBe(403);
         await qa.goto('/'+slug+'/depositos');
@@ -883,8 +884,9 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
         await qa.getByRole('button',{name:'Transferências',exact:true}).click();
         await qa.getByRole('button',{name:'Nova transferência',exact:true}).click();
         const form=qa.getByRole('dialog',{name:'Nova transferência'});
-        await form.getByLabel('Origem',{exact:true}).selectOption(principal.id);
-        await form.getByLabel('Destino',{exact:true}).selectOption(aux.id);
+        await expect(form.getByRole('combobox',{name:'Origem',exact:true})).toBeVisible();
+        await form.getByRole('combobox',{name:'Origem',exact:true}).selectOption(principal.id);
+        await form.getByRole('combobox',{name:'Destino',exact:true}).selectOption(aux.id);
         await form.getByLabel('Buscar produto ou código de barras').fill('Bebida QA depósito real');
         await form.getByRole('button',{name:/Bebida QA depósito real/}).click();
         await form.getByLabel('Quantidade Bebida QA depósito real').fill('10');
@@ -919,7 +921,7 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
         await testInfo.attach('depositos-real-mobile',{body:await qa.screenshot(),contentType:'image/png'});
         await qa.goto('/'+slug+'/pdv');
         await expect(qa.getByRole('heading',{name:'Frente de Caixa'})).toBeVisible();
-        await qa.getByLabel('Depósito da operação').selectOption(aux.id);
+        await qa.getByRole('combobox',{name:'Depósito da operação',exact:true}).selectOption(aux.id);
         await qa.getByRole('button',{name:'Abrir meu caixa'}).click();
         await expect(qa.getByText('Caixa aberto.',{exact:true})).toBeVisible();
         await expect(qa.getByText(/Auxiliar QA 28/)).toBeVisible();
@@ -927,7 +929,7 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
         expect(caixa.depositoId).toBe(aux.id);
         expect((await get('/depositos/posicao-venda/'+caixa.id,h)).saldos).toContainEqual({produtoId:produto.id,disponivel:10});
         expect((await request.get(API+'/depositos/posicao-venda/'+caixa.id,{headers})).status()).toBeGreaterThanOrEqual(400);
-      }finally{await ctx.close()}
+      }finally{await ctx.close().catch(()=>{})}
     });
   }
 

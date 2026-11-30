@@ -9,5 +9,5 @@ export function DepositoSelect({value,onChange,operacao,disabled=false,label='De
  useEffect(()=>{if(!ativo)return;let live=true;setLoading(true);depositoApi.listar().then(x=>{if(live)setDados(x)}).catch(e=>{if(live)setErro(mensagemErro(e))}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[ativo]);
  if(!ativo)return null;
  const opcoes=dados.filter(d=>d.ativo&&(operacao==='venda'?d.permiteVenda:operacao==='compra'?d.permiteCompra:true));
- return <label>{label}<select required value={value} disabled={disabled||loading} onChange={e=>onChange(e.target.value)}><option value="">{loading?'Carregando depósitos…':'Selecione o depósito'}</option>{opcoes.map(d=><option key={d.id} value={d.id}>{d.nome} ({d.codigo})</option>)}</select>{erro&&<small role="alert">{erro}</small>}</label>;
+ return <label>{label}<select aria-label={label} required value={value} disabled={disabled||loading} onChange={e=>onChange(e.target.value)}><option value="">{loading?'Carregando depósitos…':'Selecione o depósito'}</option>{opcoes.map(d=><option key={d.id} value={d.id}>{d.nome} ({d.codigo})</option>)}</select>{erro&&<small role="alert">{erro}</small>}</label>;
 }
