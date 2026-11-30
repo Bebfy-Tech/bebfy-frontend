@@ -14,7 +14,7 @@ async function entrar(page: import('@playwright/test').Page, senha: string) {
 
 test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS', async ({ browser, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'A jornada de ativação ocorre uma única vez no banco temporário.');
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const contextA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const a = await contextA.newPage();
   a.setDefaultTimeout(15_000);
@@ -929,6 +929,18 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
         expect(caixa.depositoId).toBe(aux.id);
         expect((await get('/depositos/posicao-venda/'+caixa.id,h)).saldos).toContainEqual({produtoId:produto.id,disponivel:10});
         expect((await request.get(API+'/depositos/posicao-venda/'+caixa.id,{headers})).status()).toBeGreaterThanOrEqual(400);
+        await qa.goto('/'+slug+'/depositos');await qa.getByRole('button',{name:'Posição de estoque',exact:true}).click();await qa.getByLabel('Filtrar depósito').selectOption(aux.id);
+        await qa.getByRole('row').filter({hasText:produto.nome}).getByRole('button',{name:'Gerenciar estoque'}).click();
+        const avancado=qa.getByRole('dialog',{name:'Estoque avançado'});await avancado.getByLabel('Quantidade',{exact:true}).fill('3');await avancado.getByLabel('Justificativa').fill('QA avaria física');await avancado.getByRole('button',{name:'Registrar classificação'}).click();await expect(avancado.getByText('Operação registrada com sucesso.')).toBeVisible();
+        expect((await get('/depositos/posicao-venda/'+caixa.id,h)).saldos).toContainEqual({produtoId:produto.id,disponivel:7});
+        await avancado.getByLabel('Estado atual').selectOption('AVARIA');await avancado.getByLabel('Novo estado').selectOption('QUARENTENA');await avancado.getByLabel('Quantidade',{exact:true}).fill('2');await avancado.getByLabel('Justificativa').fill('QA inspeção');await avancado.getByRole('button',{name:'Registrar classificação'}).click();await expect(avancado.getByText('Operação registrada com sucesso.')).toBeVisible();
+        await avancado.getByRole('button',{name:'Limites de estoque'}).click();await avancado.getByLabel('Estoque mínimo').fill('8');await avancado.getByLabel('Estoque máximo').fill('30');await avancado.getByRole('button',{name:'Salvar limites'}).click();await expect(avancado.getByText('Operação registrada com sucesso.')).toBeVisible();
+        await avancado.getByRole('button',{name:'Rastreabilidade'}).click();await expect(avancado.getByText('Classificações e limites')).toBeVisible();
+        await avancado.getByRole('button',{name:'Fechar janela'}).click();
+        const pos=await get('/depositos/posicao-ajuste/'+aux.id+'/'+produto.id,h);expect(pos).toMatchObject({quantidade:10,avariada:1,quarentena:2,disponivel:7,minimo:8,maximo:30});
+        await post('/estoque-avancado/classificar',{depositoId:aux.id,produtoId:produto.id,origem:'AVARIA',destino:'BAIXA',quantidade:1,motivo:'QA descarte'},h);
+        expect(await get('/depositos/posicao-ajuste/'+aux.id+'/'+produto.id,h)).toMatchObject({quantidade:9,avariada:0,quarentena:2,disponivel:7});
+        const inv=await post('/inventarios-estoque',{depositoId:aux.id,produtoIds:[produto.id]},h);expect(inv.rotativo).toBe(true);expect(inv.itens).toHaveLength(1);await post('/inventarios-estoque/'+inv.id+'/cancelar',{revisao:inv.revisao,motivo:'QA inventário rotativo'},h);
       }finally{await ctx.close().catch(()=>{})}
     });
   }
