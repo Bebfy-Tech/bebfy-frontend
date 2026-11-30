@@ -11,7 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { hasModule } from '../services/moduleAccess';
 import { bebfy } from '../services/bebfy';
 import { tenantPath } from '../services/tenantUrls';
-import type { Caixa, Cliente, ComprovanteNaoFiscal, FormaPagamento, Produto, TipoEntrega, NovaVenda } from '../services/bebfy';
+import type { Caixa, Cliente, ComprovanteNaoFiscal, FormaPagamento, Produto, TipoEntrega, NovaVenda, EmbalagemVenda } from '../services/bebfy';
 import { btn, dinheiro, input, mensagemErro, Notice, secondary, Modal, MoneyInput } from '../components/ui';
 
 import { ProdutoFoto } from '../components/ProdutoFoto';
@@ -20,13 +20,13 @@ import { vasilhamesApi } from '../services/vasilhames';
 import type { ExtratoCasco } from '../services/vasilhames';
 import './pdv-premium.css';
 
-type ItemCarrinho={produto:Produto;quantidade:number;isFardo:boolean};
+type ItemCarrinho={produto:Produto;quantidade:number;isFardo:boolean;embalagem?:EmbalagemVenda};
 type Pagamento={forma:FormaPagamento;id:string;parcelas:number;valor:string};
 const novoPagamento=(f:FormaOperacional,valor=''):Pagamento=>({forma:f.formaPagamento,id:f.id,parcelas:1,valor});
-const price=(i:ItemCarrinho)=>Number(i.isFardo&&i.produto.precoVendaAtacado!=null
-  ?i.produto.precoVendaAtacado:i.produto.precoVendaVarejo);
-const maxQuantity=(i:ItemCarrinho)=>Math.floor(i.produto.estoqueAtual/
-  (i.isFardo?Math.max(1,Number(i.produto.fardoQuantidade)||1):1));
+const price=(i:ItemCarrinho)=>Number(i.embalagem?.precoVenda??(i.isFardo&&i.produto.precoVendaAtacado!=null?i.produto.precoVendaAtacado:i.produto.precoVendaVarejo));
+const fator=(i:ItemCarrinho)=>i.embalagem?.fatorConversao??(i.isFardo?Math.max(1,Number(i.produto.fardoQuantidade)||1):1);
+const itemKey=(i:ItemCarrinho)=>i.produto.id+':'+(i.embalagem?.id??(i.isFardo?'F':'U'));
+const unidade=(i:ItemCarrinho)=>i.embalagem?.nome??(i.isFardo?i.produto.unidadeEmbalagemSigla||'FD':i.produto.unidadeMedida||'UN');
 
 function Comprovante({dados}:{dados:ComprovanteNaoFiscal}){
   return <article className="print-area mx-auto max-w-sm space-y-3 bg-white p-6 font-mono text-xs text-black print:max-w-none print:p-0">
@@ -35,7 +35,7 @@ function Comprovante({dados}:{dados:ComprovanteNaoFiscal}){
     {dados.loja.endereco&&<p className="text-center" data-print-option="endereco">{dados.loja.endereco}</p>}
     {dados.loja.telefone&&<p className="text-center" data-print-option="endereco">{dados.loja.telefone}</p>}
     <div className="border-y border-dashed border-black py-2"><p>Venda #{dados.venda.numero} · {new Date(dados.venda.realizadaEm).toLocaleString('pt-BR')}</p><p data-print-option="operador">Operador: {dados.venda.operador}</p>{dados.venda.cliente&&<p>Cliente: {dados.venda.cliente}</p>}</div>
-    {dados.itens.map((i,k)=><div key={k} className="flex justify-between gap-2"><span>{i.quantidade}× {i.descricao}</span><span>{dinheiro(i.total)}</span></div>)}
+    {dados.itens.map((i,k)=><div key={k} className="flex justify-between gap-2"><span>{i.quantidade}× {i.descricao}{i.unidade?' · '+i.unidade:''}</span><span>{dinheiro(i.total)}</span></div>)}
     <div className="space-y-1 border-t border-dashed border-black pt-2"><div className="flex justify-between"><span>Subtotal</span><span>{dinheiro(dados.valores.subtotal)}</span></div><div className="flex justify-between"><span>Desconto</span><span>{dinheiro(dados.valores.desconto)}</span></div>{dados.valores.taxaEntrega>0&&<div className="flex justify-between"><span>Entrega</span><span>{dinheiro(dados.valores.taxaEntrega)}</span></div>}<div className="flex justify-between text-sm font-extrabold"><span>Total</span><span>{dinheiro(dados.valores.total)}</span></div></div>
     {dados.pagamentos.map((p,i)=><p key={i}>{p.forma}: {dinheiro(p.valor)}{p.troco>0?` · Troco: ${dinheiro(p.troco)}`:''}</p>)}
     {dados.loja.mensagem&&<p className="text-center whitespace-pre-wrap" data-print-option="rodape">{dados.loja.mensagem}</p>}
@@ -112,7 +112,7 @@ export function PDV(){
   const diferenca=Math.round((total-pago)*100)/100;
   const troco=Math.max(0,-diferenca);
   const escolhido=clientes.find(c=>c.id===clienteId);
-  const novosCascos=useMemo(()=>{const m=new Map<number,number>();for(const i of carrinho){if(i.produto.retornavel&&i.produto.tipoVasilhameId!=null)m.set(i.produto.tipoVasilhameId,(m.get(i.produto.tipoVasilhameId)??0)+i.quantidade*(i.isFardo?Math.max(1,Number(i.produto.fardoQuantidade)||1):1));}return m;},[carrinho]);
+  const novosCascos=useMemo(()=>{const m=new Map<number,number>();for(const i of carrinho){if(i.produto.retornavel&&i.produto.tipoVasilhameId!=null)m.set(i.produto.tipoVasilhameId,(m.get(i.produto.tipoVasilhameId)??0)+i.quantidade*fator(i));}return m;},[carrinho]);
   const saldoCasco=(key:string)=>key==='legado'?(extratoCascos?.legado??0):((extratoCascos?.saldos.find(t=>String(t.id)===key)?.quantidade??0)+(novosCascos.get(Number(key))??0));
   const retornoValido=Object.entries(devolucoes).every(([k,v])=>Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=saldoCasco(k));
   const podeFiado=fiadoAtivo&&creditoDisponivel(escolhido)>0;
@@ -122,7 +122,7 @@ export function PDV(){
   const categorias=useMemo(()=>Array.from(new Set(produtos.map(p=>p.categoria?.nome).filter((v):v is string=>Boolean(v)))).sort((a,b)=>a.localeCompare(b,'pt-BR')),[produtos]);
   const filtrados=useMemo(()=>{
     const q=busca.trim().toLocaleLowerCase('pt-BR');
-    return produtos.filter(p=>(!categoria||p.categoria?.nome===categoria)&&(!q||[p.nome,p.codigoBarras,p.id,p.marca].some(v=>String(v??'').toLocaleLowerCase('pt-BR').includes(q))));
+    return produtos.filter(p=>(!categoria||p.categoria?.nome===categoria)&&(!q||[p.nome,p.codigoBarras,p.id,p.marca,...(p.embalagens??[]).filter(e=>e.ativo).flatMap(e=>[e.nome,e.codigoBarras])].some(v=>String(v??'').toLocaleLowerCase('pt-BR').includes(q))));
   },[produtos,busca,categoria]);
   useEffect(()=>{setPagina(1);},[busca,categoria,modo]);
   const porPagina=modo==='grade'?12:10;
@@ -130,30 +130,37 @@ export function PDV(){
   const atual=Math.min(pagina,paginas);
   const visiveis=filtrados.slice((atual-1)*porPagina,atual*porPagina);
   // Units and packs share the same physical stock.
-  const restante=(p:Produto,items:ItemCarrinho[]=carrinho)=>Math.max(0,p.estoqueAtual-items.filter(i=>i.produto.id===p.id).reduce((sum,i)=>sum+i.quantidade*(i.isFardo?Math.max(1,Number(i.produto.fardoQuantidade)||1):1),0));
-  const inserir=(p:Produto)=>{
-    if(p.estoqueAtual<1)return;
+  const restante=(p:Produto,items:ItemCarrinho[]=carrinho)=>Math.max(0,p.estoqueAtual-items.filter(i=>i.produto.id===p.id).reduce((sum,i)=>sum+i.quantidade*fator(i),0));
+  const inserir=(p:Produto,isFardo=false,embalagem?:EmbalagemVenda)=>{
+    const novo:ItemCarrinho={produto:p,quantidade:1,isFardo,embalagem};
+    if(busy||(!embalagem&&isFardo&&fator(novo)<2)||embalagem&&!embalagem.ativo)return;
     setCarrinho(curr=>{
-      if(restante(p,curr)<1)return curr;
-      const found=curr.find(i=>i.produto.id===p.id&&!i.isFardo);
-      if(found)return curr.map(i=>i===found?{...i,quantidade:Math.min(maxQuantity(i),i.quantidade+1)}:i);
-      return [...curr,{produto:p,quantidade:1,isFardo:false}];
+      if(restante(p,curr)<fator(novo))return curr;
+      const found=curr.find(i=>itemKey(i)===itemKey(novo));
+      // Do not silently combine a changed price or conversion with an old cart line.
+      if(found&&(price(found)!==price(novo)||fator(found)!==fator(novo)))return curr;
+      if(found)return curr.map(i=>i===found?{...i,quantidade:i.quantidade+1}:i);
+      return [...curr,novo];
     });
     setComprovante(null);setSucesso('');
   };
-  const changeQty=(p:Produto,isFardo:boolean,diff:number)=>setCarrinho(curr=>{
-    if(diff>0&&restante(p,curr)<(isFardo?Math.max(1,Number(p.fardoQuantidade)||1):1))return curr;
-    return curr.map(i=>i.produto.id===p.id&&i.isFardo===isFardo?{...i,quantidade:Math.max(0,Math.min(maxQuantity(i),i.quantidade+diff))}:i).filter(i=>i.quantidade>0);
+  const changeQty=(item:ItemCarrinho,diff:number)=>setCarrinho(curr=>{
+    const atual=produtos.find(p=>p.id===item.produto.id)??item.produto;
+    if(diff>0&&restante(atual,curr)<fator(item))return curr;
+    return curr.map(i=>itemKey(i)===itemKey(item)?{...i,quantidade:Math.max(0,i.quantidade+diff)}:i).filter(i=>i.quantidade>0);
   });
-  const fardo=(p:Produto)=>{
-    const quant=Math.max(1,Number(p.fardoQuantidade)||1);
-    if(quant<2||p.estoqueAtual<quant)return;
-    setCarrinho(curr=>{
-      if(restante(p,curr)<quant)return curr;
-      const found=curr.find(i=>i.produto.id===p.id&&i.isFardo);
-      if(found)return curr.map(i=>i===found?{...i,quantidade:Math.min(maxQuantity(i),i.quantidade+1)}:i);
-      return [...curr,{produto:p,isFardo:true,quantidade:1}];
-    });
+  const fardo=(p:Produto)=>inserir(p,true);
+  const bipar=()=>{
+    if(busy||loading)return;
+    const q=busca.trim();if(!q)return;
+    const p=produtos.find(p=>p.codigoBarras===q||(p.embalagens??[]).some(e=>e.ativo&&e.codigoBarras===q));
+    if(!p){setErro('Código de barras não encontrado.');return;}
+    const embalagem=(p.embalagens??[]).find(e=>e.ativo&&e.codigoBarras===q);
+    const item:ItemCarrinho={produto:p,quantidade:1,isFardo:false,embalagem};
+    const antigo=carrinho.find(i=>itemKey(i)===itemKey(item));
+    if(antigo&&(price(antigo)!==price(item)||fator(antigo)!==fator(item))){setErro('Embalagem ou preço alterado. Remova o item e adicione novamente.');return;}
+    if(restante(p)<fator(item)){setErro('Estoque insuficiente para '+p.nome+'.');return;}
+    inserir(p,false,embalagem);setBusca('');setCategoria('');setErro('');
   };
   const pagamentoNet=()=>{
     const resultado=pagamentos.map(p=>({
@@ -200,7 +207,7 @@ export function PDV(){
         ...(entrega==='DELIVERY'?{enderecoEntrega}:{}),
         ...(cascosAtivo&&clienteId?{devolucoesCascos:Object.entries(devolucoes).filter(([,v])=>Number(v)>0).map(([k,v])=>({tipoVasilhameId:k==='legado'?null:Number(k),quantidade:Number(v)}))}:{}),
         itens:carrinho.map(i=>({produtoId:i.produto.id,quantidade:i.quantidade,
-          precoUnitario:price(i),isFardo:i.isFardo})),
+          precoUnitario:price(i),isFardo:i.isFardo,fatorConversaoEsperado:fator(i),...(i.embalagem?{embalagemId:i.embalagem.id}:{})})),
         pagamentos:pagamentoNet(),
       };
       const assinatura=JSON.stringify(dados);
@@ -224,7 +231,7 @@ export function PDV(){
   const retryReceipt=async()=>{if(!vendaConcluida||receiptLoading)return;setReceiptLoading(true);setReceiptError('');try{setComprovante(await bebfy.vendas.comprovante(vendaConcluida.id));}catch(e){setReceiptError(mensagemErro(e));}finally{setReceiptLoading(false);}};
   const abrirRecebimento=async()=>{if(!carrinho.length||total<=0||busy||vendaConcluida||formasLoading)return;if(exigirDocumento&&!escolhido?.cpfCnpj){setErro('Selecione um cliente cadastrado com CPF ou CNPJ.');return;}if(descontoVal>subtotal){setErro('Desconto não pode ultrapassar subtotal.');return;}if(entrega==='DELIVERY'&&(!deliveryAtivo||!enderecoEntrega.trim())){setErro('Confira os dados da entrega.');return;}setErro('');setFormasLoading(true);try{const opcoes=await pagamentosOperacionais.pdv();setFormas(opcoes);const inicial=formaInicial(opcoes.filter(f=>podeFiado||f.formaPagamento!=='FIADO'));if(!inicial){setErro('Nenhuma forma de pagamento disponível. Solicite a configuração ao gestor.');return;}setPagamentos([novoPagamento(inicial,String(total))]);setRecebimento(true);}catch(e){setErro(mensagemErro(e));}finally{setFormasLoading(false);}};
   useEffect(()=>{if(recebimento)requestAnimationFrame(()=>pagamentoRef.current?.focus());},[recebimento]);
-  const botoesProduto=(p:Produto)=><div className="pdv3-add"><button type="button" aria-label={'Adicionar unidade de '+p.nome} onClick={()=>inserir(p)} disabled={busy||restante(p)<1} className="pdv3-primary"><Plus size={15}/> {p.unidadeMedida||'UN'}</button>{Number(p.fardoQuantidade)>1&&<button type="button" aria-label={'Adicionar fardo de '+p.nome} onClick={()=>fardo(p)} disabled={busy||restante(p)<Number(p.fardoQuantidade)} className="pdv3-secondary"><Boxes size={15}/> {p.unidadeEmbalagemSigla||'FD'}</button>}</div>;
+  const botoesProduto=(p:Produto)=><div className="pdv3-add"><button type="button" aria-label={'Adicionar unidade de '+p.nome} onClick={()=>inserir(p)} disabled={busy||restante(p)<1} className="pdv3-primary"><Plus size={15}/> {p.unidadeMedida||'UN'}</button>{Number(p.fardoQuantidade)>1&&<button type="button" aria-label={'Adicionar fardo de '+p.nome} onClick={()=>fardo(p)} disabled={busy||restante(p)<Number(p.fardoQuantidade)} className="pdv3-secondary"><Boxes size={15}/> {p.unidadeEmbalagemSigla||'FD'}</button>}{!!p.embalagens?.some(e=>e.ativo)&&<select className="pdv3-pack-select" aria-label={'Adicionar embalagem de '+p.nome} value="" disabled={busy} onChange={ev=>{const e=p.embalagens?.find(x=>x.id===ev.target.value);if(e)inserir(p,false,e);}}><option value="">Embalagens</option>{p.embalagens.filter(e=>e.ativo).map(e=><option key={e.id} value={e.id} disabled={restante(p)<e.fatorConversao}>{e.nome} ({e.fatorConversao} un.) · {dinheiro(e.precoVenda)}</option>)}</select>}</div>;
   const foto=(p:Produto)=><div className="pdv3-photo"><ProdutoFoto produtoId={String(p.id)} editable={false}/></div>;
   return <div className="bf-pdv pdv3">
     <header className="pdv3-header"><span className="pdv3-title-icon"><ShoppingCart size={24}/></span><div className="pdv3-heading"><h1>Frente de Caixa</h1><p>Venda rápida e atendimento ao cliente · {user?.nome} · {empresa?.nomeFantasia}</p></div>
@@ -235,7 +242,7 @@ export function PDV(){
       <section className="pdv3-panel pdv3-open"><Wallet size={34}/><h2>Abra o caixa para começar</h2><p>Informe o valor inicial disponível em espécie.</p><label className="pdv3-field">Saldo inicial (R$)<MoneyInput value={saldoInicial} onValue={setSaldoInicial}/></label><button type="button" disabled={busy} className="pdv3-primary" onClick={()=>void abrirCaixa()}>{busy?'Abrindo...':'Abrir meu caixa'}</button></section>
     :<div className="pdv3-grid">
       <div className="pdv3-left">
-       <label className="pdv3-search"><Search size={20}/><input autoFocus ref={searchRef} aria-label="Buscar produto ou código de barras" placeholder="Buscar produto ou bipar código de barras" value={busca} onChange={e=>setBusca(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const q=busca.trim();const produto=produtos.find(p=>p.codigoBarras&&p.codigoBarras===q);if(produto){if(restante(produto)<1){setErro('Estoque insuficiente para '+produto.nome+'.');return;}inserir(produto);setBusca('');setCategoria('');setErro('');}else if(q)setErro('Código de barras não encontrado.');}}}/></label>
+       <label className="pdv3-search"><Search size={20}/><input autoFocus ref={searchRef} aria-label="Buscar produto ou código de barras" placeholder="Buscar produto ou bipar código de barras" value={busca} onChange={e=>setBusca(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();bipar();}}}/></label>
        <nav className="pdv3-categories" aria-label="Categorias do catálogo"><button type="button" aria-pressed={!categoria} onClick={()=>setCategoria('')}>Todos</button>{categorias.map(c=><button type="button" key={c} aria-pressed={categoria===c} onClick={()=>setCategoria(c)}>{c}</button>)}</nav>
        <section className="pdv3-panel pdv3-catalog">
         <div className="pdv3-panel-title"><h2>Catálogo de produtos <small>{filtrados.length} produto(s)</small></h2><div className="pdv3-view"><button type="button" aria-pressed={modo==='lista'} onClick={()=>setModo('lista')} title="Lista"><List size={16}/> Lista</button><button type="button" aria-pressed={modo==='grade'} onClick={()=>setModo('grade')} title="Grade"><Grid2X2 size={16}/> Grade</button></div></div>
@@ -248,7 +255,7 @@ export function PDV(){
       </div>
       <section className="pdv3-panel pdv3-sale">
        <div className="pdv3-panel-title"><h2><ShoppingCart size={19}/> Venda atual</h2><small>{carrinho.length} produto(s)</small></div>
-       <div className="pdv3-cart-scroll"><table className="pdv3-table pdv3-cart-table"><thead><tr><th>Produto</th><th>Qtd.</th><th>Total</th><th aria-label="Remover"/></tr></thead><tbody>{carrinho.map(i=><tr key={i.produto.id+(i.isFardo?'F':'U')}><td><strong>{i.produto.nome}</strong><small>{i.isFardo?i.produto.unidadeEmbalagemSigla||'FD':i.produto.unidadeMedida||'UN'} · {dinheiro(price(i))}</small></td><td><div className="pdv3-qty"><button type="button" disabled={busy} onClick={()=>changeQty(i.produto,i.isFardo,-1)} aria-label="Diminuir quantidade"><Minus size={14}/></button><b>{i.quantidade}</b><button type="button" disabled={busy||restante(i.produto)<(i.isFardo?Math.max(1,Number(i.produto.fardoQuantidade)||1):1)} onClick={()=>changeQty(i.produto,i.isFardo,1)} aria-label="Aumentar quantidade"><Plus size={14}/></button></div></td><td className="pdv3-line-total">{dinheiro(price(i)*i.quantidade)}</td><td><button type="button" className="pdv3-remove" disabled={busy} aria-label={'Remover '+i.produto.nome} onClick={()=>setCarrinho(a=>a.filter(x=>x!==i))}><Trash2 size={16}/></button></td></tr>)}</tbody></table>{!carrinho.length&&<div className="pdv3-empty"><ShoppingCart size={30}/><p>Adicione produtos para iniciar a venda.</p></div>}</div>
+       <div className="pdv3-cart-scroll"><table className="pdv3-table pdv3-cart-table"><thead><tr><th>Produto</th><th>Qtd.</th><th>Total</th><th aria-label="Remover"/></tr></thead><tbody>{carrinho.map(i=><tr key={itemKey(i)}><td><strong>{i.produto.nome}</strong><small>{unidade(i)}{fator(i)>1?' · '+fator(i)+' un.':''} · {dinheiro(price(i))}</small></td><td><div className="pdv3-qty"><button type="button" disabled={busy} onClick={()=>changeQty(i,-1)} aria-label="Diminuir quantidade"><Minus size={14}/></button><b>{i.quantidade}</b><button type="button" disabled={busy||restante(produtos.find(p=>p.id===i.produto.id)??i.produto)<fator(i)} onClick={()=>changeQty(i,1)} aria-label="Aumentar quantidade"><Plus size={14}/></button></div></td><td className="pdv3-line-total">{dinheiro(price(i)*i.quantidade)}</td><td><button type="button" className="pdv3-remove" disabled={busy} aria-label={'Remover '+i.produto.nome} onClick={()=>setCarrinho(a=>a.filter(x=>x!==i))}><Trash2 size={16}/></button></td></tr>)}</tbody></table>{!carrinho.length&&<div className="pdv3-empty"><ShoppingCart size={30}/><p>Adicione produtos para iniciar a venda.</p></div>}</div>
        <div className="pdv3-sale-bottom">
         <label className="pdv3-field">Cliente {exigirDocumento?'(CPF/CNPJ obrigatório)':fiadoAtivo?'(obrigatório para fiado)':'(opcional)'}<select value={clienteId} onChange={e=>{setClienteId(e.target.value);const c=clientes.find(x=>x.id===e.target.value);setEnderecoEntrega(String((c as Cliente&{endereco?:string}|undefined)?.endereco||''));setDevolucoes({});setExtratoCascos(null);}}><option value="">Consumidor / venda balcão</option>{clientes.map(c=><option key={c.id} value={c.id}>{c.codigoCliente!=null?'#'+c.codigoCliente+' · ':''}{c.nome}{fiadoAtivo?' · Fiado '+dinheiro(c.saldoDevedor):''}</option>)}</select></label>
         {fiadoAtivo&&escolhido&&<p className="pdv3-note">{rotuloCredito(escolhido)} · Disponível: {modalidade(escolhido)==='ILIMITADO'?'Ilimitado':dinheiro(creditoDisponivel(escolhido))} · Saldo atual: {dinheiro(escolhido.saldoDevedor)}</p>}

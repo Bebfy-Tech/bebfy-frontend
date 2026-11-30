@@ -92,3 +92,5 @@
 .pdv3-sale-bottom{scrollbar-width:thin;scrollbar-color:#414b55 transparent;}
 @media(max-width:520px){.pdv3-heading{flex:1 1 150px;min-width:0}.pdv3-search input{font-size:14px}.pdv3-view button{min-height:32px}.pdv3-qty button{width:29px;height:32px}}
 }
+
+.pdv3-pack-select{max-width:110px;min-height:30px;border:1px solid var(--border,#444);border-radius:7px;padding:4px 6px;font-size:11px;background:transparent;color:inherit;}.pdv3-pack-select option{background:#202522;color:#f2f4f2;}.pdv3-add{flex-wrap:wrap;align-items:center;}

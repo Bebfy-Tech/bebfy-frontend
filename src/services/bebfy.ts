@@ -5,7 +5,11 @@ export type StatusVenda = 'CONCLUIDA' | 'ORCAMENTO' | 'CANCELADA';
 export type StatusCaixa = 'ABERTO' | 'FECHADO';
 export type TipoEntrega = 'RETIRADA_BALCAO' | 'DELIVERY';
 
+export interface EmbalagemVenda { id:string; nome:string; codigoBarras:string|null; fatorConversao:number; precoVenda:string|number; ativo:boolean }
+
 export interface Produto {
+  embalagens?:EmbalagemVenda[];
+  embalagemEncontrada?:EmbalagemVenda;
   retornavel?: boolean;
   tipoVasilhameId?: number | null;
   id: number;
@@ -60,6 +64,8 @@ export interface ItemVendaEntrada {
   quantidade: number;
   precoUnitario: number;
   isFardo?: boolean;
+  embalagemId?:string;
+  fatorConversaoEsperado?:number;
 }
 
 export interface PagamentoVendaEntrada {
@@ -107,6 +113,10 @@ export interface Venda {
     produtoId: number;
     produto?:Produto|null;
     unidadesEstoque?:number|null;
+    embalagemIdSnapshot?:string|null;
+    embalagemNomeSnapshot?:string|null;
+    fatorConversaoSnapshot?:number|null;
+    produtoNomeSnapshot?:string|null;
     lotesBaixados?:Array<{id:string;loteId:number;numeroLote:string|null;dataVencimento:string|null;quantidade:number}>;
     quantidade: number;
     precoUnitario: string | number;
@@ -131,7 +141,7 @@ export interface ComprovanteNaoFiscal {
     operador: string; cliente: string | null;
   };
   itens: Array<{
-    descricao: string; unidade: string; quantidade: number;
+    descricao: string; unidade: string; quantidade: number; fatorConversao?:number|null;
     precoUnitario: number; total: number;
   }>;
   valores: { subtotal: number; desconto: number; taxaEntrega: number; total: number };
