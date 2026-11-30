@@ -258,10 +258,13 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   // The users endpoint must not expose password hashes.
   expect(await employees.text()).not.toMatch(/"senha"\s*:/);
 
-  // An additional package is scanned and selected manually; remove it before the legacy cash totals scenario.
+  // Complete a mixed packaging sale, verify the actual stock and cancel it before legacy cash totals.
   const packageHeaders={'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior};
   const packageProductResponse=await request.get(API+'/produtos',{headers:packageHeaders});
-  const packageProduct=(await packageProductResponse.json() as Array<{id:number;nome:string}>).find(p=>p.nome==='Cerveja Teste Playwright 350ml')!;
+  expect(packageProductResponse.status()).toBe(200);
+  const packageProduct=(await packageProductResponse.json() as Array<{id:number;nome:string;estoqueAtual:number}>).find(p=>p.nome==='Cerveja Teste Playwright 350ml')!;
+  expect(packageProduct).toBeDefined();
+  const saldoOriginal=packageProduct.estoqueAtual;
   const pack=await request.post(API+'/produtos/'+packageProduct.id+'/embalagens',{headers:packageHeaders,data:{nome:'Caixa QA',codigoBarras:'7890000000026',fatorConversao:2,precoVenda:25,ativo:true}});
   expect(pack.status()).toBe(201);
   const packId=(await pack.json()).id;
@@ -279,8 +282,45 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await a.getByLabel('Adicionar embalagem de Cerveja Teste Playwright 350ml').selectOption(packId);
   await expect(cart.locator('tbody tr')).toHaveCount(1);
   await expect(cart.locator('.pdv3-qty b')).toHaveText('2');
-  await cart.getByRole('button',{name:'Remover Cerveja Teste Playwright 350ml'}).click();
-  await expect(cart.locator('tbody tr')).toHaveCount(0);
+  await a.getByRole('button',{name:'Adicionar unidade de Cerveja Teste Playwright 350ml'}).click();
+  await expect(cart.locator('tbody tr')).toHaveCount(2);
+  await a.getByRole('button',{name:'Receber venda'}).click();
+  const packPay=a.getByRole('dialog',{name:'Recebimento da venda'});
+  await packPay.getByRole('button',{name:'Dinheiro',exact:true}).click();
+  const vendaResponse=a.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/vendas');
+  await packPay.getByRole('button',{name:'Confirmar venda'}).click();
+  const vendaPack=await vendaResponse;
+  expect(vendaPack.status()).toBe(201);
+  const vendaPackData=await vendaPack.json();
+  expect(Number(vendaPackData.valorTotal)).toBe(62.5);
+  expect(vendaPackData.itens).toEqual(expect.arrayContaining([
+    expect.objectContaining({produtoId:packageProduct.id,embalagemIdSnapshot:packId,embalagemNomeSnapshot:'Caixa QA',fatorConversaoSnapshot:2,quantidade:2,unidadesEstoque:4}),
+    expect.objectContaining({produtoId:packageProduct.id,quantidade:1,unidadesEstoque:1})
+  ]));
+  const saldo=async()=>{
+    const r=await request.get(API+'/produtos/'+packageProduct.id,{headers:packageHeaders});
+    expect(r.status()).toBe(200);
+    return (await r.json()).estoqueAtual;
+  };
+  expect(await saldo()).toBe(saldoOriginal-5);
+  const reciboPack=a.getByRole('dialog',{name:'Venda realizada'});
+  await expect(reciboPack.getByText(/COMPROVANTE NÃO FISCAL/i).first()).toBeVisible();
+  await expect(reciboPack.getByText(/Caixa QA/)).toBeVisible();
+  await a.getByRole('button',{name:'Iniciar nova venda'}).click();
+  await a.goto('/'+SLUG+'/vendas');
+  await a.getByRole('button',{name:'Detalhes da venda '+vendaPackData.codigoVenda,exact:true}).click();
+  const detalhePack=a.getByRole('dialog',{name:'Venda #'+vendaPackData.codigoVenda,exact:true});
+  await expect(detalhePack.getByText('Caixa QA',{exact:true})).toBeVisible();
+  await expect(detalhePack.getByText('4 unidades de estoque',{exact:true})).toBeVisible();
+  await detalhePack.getByRole('button',{name:'Cancelar venda',exact:true}).click();
+  await a.getByRole('button',{name:'Confirmar cancelamento',exact:true}).click();
+  await expect(a.getByText('Venda cancelada e estoque atualizado.',{exact:true})).toBeVisible();
+  expect(await saldo()).toBe(saldoOriginal);
+  const cancelada=await request.get(API+'/vendas/'+vendaPackData.id,{headers:packageHeaders});
+  expect(cancelada.status()).toBe(200);
+  expect((await cancelada.json()).status).toBe('CANCELADA');
+  await a.goto('/'+SLUG+'/pdv');
+  await expect(a.getByRole('heading',{name:'Frente de Caixa'})).toBeVisible();
   await search.fill('Cerveja Teste Playwright 350ml');
   await a.getByRole('button', { name: 'Adicionar unidade de Cerveja Teste Playwright 350ml' }).click();
   await a.getByRole('button', { name: 'Receber venda' }).click();
