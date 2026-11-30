@@ -13,6 +13,7 @@ export const routeModules: Record<string, NomeModulo> = {
   '/estoque/importar-xml': 'COMPRAS_FORNECEDORES',
   '/fornecedores': 'COMPRAS_FORNECEDORES',
   '/compras': 'COMPRAS_FORNECEDORES',
+  '/comercial': 'TABELA_PRECO_VOLUME',
   '/fiados': 'FIADOS',
   '/vasilhames': 'VASILHAMES_RETORNAVEIS',
   '/relatorios': 'RELATORIOS_AVANCADOS',
