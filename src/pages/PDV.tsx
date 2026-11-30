@@ -1,3 +1,4 @@
+import { DepositoSelect } from '../components/DepositoSelect';
 import { LogoComprovante } from '../components/LogoComprovante';
 import {rejeicaoDefinitiva,confirmarAbandonoOperacao} from '../services/operacaoSegura';
 import {imprimirDocumento} from '../services/impressao';
@@ -65,6 +66,7 @@ export function PDV(){
   const [modo,setModo]=useState<'lista'|'grade'>('lista');
   const [pagina,setPagina]=useState(1);
   const [saldoInicial,setSaldoInicial]=useState('0');
+  const [depositoId,setDepositoId]=useState('');
   const [clienteId,setClienteId]=useState('');
   const [exigirDocumento,setExigirDocumento]=useState(false);
   const [entrega,setEntrega]=useState<TipoEntrega>('RETIRADA_BALCAO');
@@ -172,10 +174,11 @@ export function PDV(){
     return resultado;
   };
   async function abrirCaixa(){
+    if(modules.MULTI_DEPOSITOS&&!depositoId){setErro('Selecione o depósito do caixa.');return;}
     if(!user?.funcionarioId||busy)return;
     const v=Number(saldoInicial);if(!Number.isFinite(v)||v<0){setErro('Informe um saldo inicial válido.');return;}
     setBusy(true);setErro('');
-    try{setCaixa(await bebfy.caixa.abrir({operadorId:user.funcionarioId,saldoInicial:v}));setSucesso('Caixa aberto.');}
+    try{setCaixa(await bebfy.caixa.abrir({operadorId:user.funcionarioId,saldoInicial:v,...(modules.MULTI_DEPOSITOS?{depositoId}:{})}));setSucesso('Caixa aberto.');}
     catch(e){setErro(mensagemErro(e));}finally{setBusy(false);}
   }
   async function finalizar(){
@@ -239,7 +242,7 @@ export function PDV(){
     </header>
     <Notice message={erro}/><Notice message={sucesso} success/>
     {loading&&!produtos.length?<div className="pdv3-panel pdv3-empty">Carregando PDV...</div>:!caixa?
-      <section className="pdv3-panel pdv3-open"><Wallet size={34}/><h2>Abra o caixa para começar</h2><p>Informe o valor inicial disponível em espécie.</p><label className="pdv3-field">Saldo inicial (R$)<MoneyInput value={saldoInicial} onValue={setSaldoInicial}/></label><button type="button" disabled={busy} className="pdv3-primary" onClick={()=>void abrirCaixa()}>{busy?'Abrindo...':'Abrir meu caixa'}</button></section>
+      <section className="pdv3-panel pdv3-open"><Wallet size={34}/><h2>Abra o caixa para começar</h2><p>Informe o valor inicial disponível em espécie.</p><DepositoSelect value={depositoId} onChange={setDepositoId} operacao="venda" disabled={busy}/><label className="pdv3-field">Saldo inicial (R$)<MoneyInput value={saldoInicial} onValue={setSaldoInicial}/></label><button type="button" disabled={busy} className="pdv3-primary" onClick={()=>void abrirCaixa()}>{busy?'Abrindo...':'Abrir meu caixa'}</button></section>
     :<div className="pdv3-grid">
       <div className="pdv3-left">
        <label className="pdv3-search"><Search size={20}/><input autoFocus ref={searchRef} aria-label="Buscar produto ou código de barras" placeholder="Buscar produto ou bipar código de barras" value={busca} onChange={e=>setBusca(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();bipar();}}}/></label>

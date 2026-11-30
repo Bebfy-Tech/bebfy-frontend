@@ -1,3 +1,4 @@
+import { DepositoSelect } from '../components/DepositoSelect';
 import {rejeicaoDefinitiva,confirmarAbandonoOperacao} from '../services/operacaoSegura';
 import {imprimirDocumento} from '../services/impressao';
 import {Printer} from 'lucide-react';
@@ -32,7 +33,8 @@ function intervalo(periodo:Periodo,inicio:string,fim:string){
 function Situacao({status}:{status:string}){return <span className={'cx-status '+(status==='ABERTO'?'aberto':'fechado')}>● {status==='ABERTO'?'Aberto':'Fechado'}</span>;}
 
 export function CaixasPage(){
- const {user,empresa}=useAuth();
+ const {user,empresa,modules}=useAuth();
+ const [depositoId,setDepositoId]=useState('');
  const printRef=useRef<HTMLElement>(null);
  const gestor=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo??'');
  const podeMovimentar=gestor||Boolean(user?.permissoes?.includes('CAIXA_MOVIMENTAR'));
@@ -73,13 +75,14 @@ export function CaixasPage(){
  function abrirModal(acao:Acao){if(lock.current)return;tentativa.current=null;setModalError('');setSaldoInicial('0');setSaldoFinal('');setContar(false);setValor('');setCategoria('');setObservacao('');setModal(acao);}
  async function salvar(e:React.FormEvent){e.preventDefault();if(!modal||lock.current)return;const acao=modal;const target=id;
   const v=Number(acao==='abrir'?saldoInicial:acao==='fechar'?saldoFinal:valor);
+  if(acao==='abrir'&&modules.MULTI_DEPOSITOS&&!depositoId){setModalError('Selecione o depósito.');return;}
   if(acao==='abrir'&&(!user?.funcionarioId||caixaProprio||saldoInicial===''||!Number.isFinite(v)||v<0)){setModalError('Confira o operador e o saldo inicial.');return;}
   if(acao!=='abrir'&&(!target||!ex||ex.status!=='ABERTO')){setModalError('Selecione um caixa aberto e atualizado.');return;}
   if(acao==='fechar'&&(!podeFechar||(contar&&(saldoFinal===''||!Number.isFinite(v)||v<0)))){setModalError('Confira a permissão e o valor contado.');return;}
   if((acao==='sangria'||acao==='suprimento')&&(!podeMovimentar||!Number.isFinite(v)||v<=0||!categoria.trim())){setModalError('Informe valor positivo e motivo da movimentação.');return;}
   lock.current=true;setBusy(true);setModalError('');setSucesso('');
   try{
-   if(acao==='abrir'){const c=await bebfy.caixa.abrir({operadorId:user!.funcionarioId!,saldoInicial:v});setId(c.id);setSucesso('Caixa aberto com sucesso.');}
+   if(acao==='abrir'){const c=await bebfy.caixa.abrir({operadorId:user!.funcionarioId!,saldoInicial:v,...(modules.MULTI_DEPOSITOS?{depositoId}: {})});setId(c.id);setSucesso('Caixa aberto com sucesso.');}
    else if(acao==='fechar'){await bebfy.caixa.fechar(target!,contar?v:undefined);setSucesso(contar?'Caixa fechado com contagem registrada.':'Caixa fechado sem conferência física.');}
    else {const dados={tipo:acao==='sangria'?'SANGRIA':'SUPRIMENTO',valor:v,categoria:categoria.trim(),observacao:observacao.trim()};const assinatura=JSON.stringify([target,dados]);if(tentativa.current&&tentativa.current.assinatura!==assinatura){setModalError('Há uma movimentação sem confirmação com outros dados. Confira o extrato antes de abandonar a tentativa.');return;}if(!tentativa.current)tentativa.current={chave:crypto.randomUUID(),assinatura};await api.post('/caixa/'+encodeURIComponent(target!)+'/movimentacao',{...dados,chaveOperacao:tentativa.current.chave});tentativa.current=null;setSucesso('Movimentação registrada no caixa.');}
    // Do not repeat a committed operation if refreshing the statement fails.
@@ -121,6 +124,7 @@ export function CaixasPage(){
    </section>
   </div>
   {modal&&<Modal busy={busy} title={modal==='abrir'?'Abrir meu caixa':modal==='fechar'?'Fechar caixa':modal==='sangria'?'Registrar sangria':'Registrar suprimento'} onClose={fecharModal}><form className="cx-form" onSubmit={e=>void salvar(e)}><Notice message={modalError} onClose={()=>setModalError('')}/>
+   {modal==='abrir'&&<DepositoSelect value={depositoId} onChange={setDepositoId} operacao="venda" disabled={busy}/>}
    {modal==='abrir'&&<label>Dinheiro inicial para troco (R$)<MoneyInput required disabled={busy} value={saldoInicial} onValue={setSaldoInicial}/></label>}
    {modal==='fechar'&&<><p>Confira o extrato antes de encerrar o turno.</p><div className="cx-form-summary"><div>Total de vendas <b>{dinheiro(ex?.totalVendas)}</b></div><div>Quantidade de vendas <b>{ex?.quantidadeVendas??0}</b></div><div>Saldo esperado em dinheiro <b className="cx-green">{dinheiro(ex?.saldoParcialSistema)}</b></div></div><label className="cx-checkbox"><input type="checkbox" checked={contar} disabled={busy} onChange={e=>setContar(e.target.checked)}/> Informar contagem física (opcional)</label>{contar&&<><label>Dinheiro contado (R$)<MoneyInput required disabled={busy} value={saldoFinal} onValue={setSaldoFinal}/></label>{saldoFinal!==''&&<p>Diferença estimada: <b>{dinheiro(num(saldoFinal)-num(ex?.saldoParcialSistema))}</b></p>}</>}<p className="cx-note">Sem contagem, será registrado somente o saldo calculado pelo sistema.</p></>}
    {(modal==='sangria'||modal==='suprimento')&&<><p>{modal==='sangria'?'Retirada de dinheiro da gaveta.':'Entrada manual de dinheiro na gaveta.'}</p><label>Valor (R$)<MoneyInput required disabled={busy} value={valor} onValue={setValor}/></label><label>Categoria / motivo<input required disabled={busy} value={categoria} onChange={e=>setCategoria(e.target.value)} placeholder={modal==='sangria'?'Ex.: retirada de segurança':'Ex.: troco adicional'}/></label><label>Observação (opcional)<textarea rows={3} disabled={busy} value={observacao} onChange={e=>setObservacao(e.target.value)}/></label></>}

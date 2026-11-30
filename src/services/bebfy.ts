@@ -52,6 +52,7 @@ export interface Caixa {
   quantidadeVendas?:number;
   id: string;
   operadorId: string;
+  depositoId?:string|null;
   status: StatusCaixa;
   saldoInicial: string | number;
   saldoFinalSistema?: string | number | null;
@@ -195,7 +196,7 @@ export const bebfy = {
     listar: () => obter<Caixa[]>('/caixa'),
     abertoPorOperador: (id: string) =>
       obter<Caixa|null>(`/caixa/aberto/operador/${encodeURIComponent(id)}`),
-    abrir: (dados: { operadorId: string; saldoInicial: number }) =>
+    abrir: (dados: { operadorId: string; saldoInicial: number; depositoId?:string }) =>
       api.post<Caixa>('/caixa/abrir', dados).then(r => r.data),
     fechar: (id: string, saldoFinalFisico?: number) =>
       api.patch<Caixa>(`/caixa/${encodeURIComponent(id)}/fechar`, { saldoFinalFisico }).then(r => r.data),

@@ -9,7 +9,7 @@ export type NovoPedido={fornecedorId:string;previsaoEntrega?:string;observacao?:
 export type ItemCompra={id:string;produtoId:number;produtoNome:string;unidadeBase:string;unidadeCompra:string;fator:number;quantidade:number;unidades:number;unidadesRecebidas:number;custoEmbalagem:Valor;subtotal:Valor;total:Valor};
 export type Recebimento={id:string;total:Valor;criadoEm:string;observacao:string;operadorId:string;chaveNfe:string|null;estornadoEm:string|null;estornadoPor:string|null;motivoEstorno:string|null;itens:{id:string;itemCompraId:string;unidades:number;valor:Valor;estoqueAnterior:number;estoquePosterior:number;custoAnterior:Valor;custoNovo:Valor;custoUnitario:Valor;produtoAtualizadoEm:string|null;lote:{numeroLote:string|null;dataVencimento:string|null}|null}[];contasPagar:{id:string;descricao:string;valor:Valor;status:string;dataVencimento:string}[]};
 export type Compra={id:string;codigoCompra:number;fornecedorId:string;fornecedorNome:string;status:StatusCompra;criadoEm:string;previsaoEntrega:string|null;observacao:string|null;subtotal:Valor;frete:Valor;desconto:Valor;total:Valor;motivoEncerramento:string|null;itens:ItemCompra[];recebimentos:Recebimento[]};
-export type NovoRecebimento={itens:{itemCompraId:string;unidades:number;numeroLote?:string;validade?:string}[];chaveNfe?:string;observacao:string;gerarContaPagar:boolean;vencimento?:string;parcelas?:number;chaveOperacao:string};
+export type NovoRecebimento={depositoId?:string;itens:{itemCompraId:string;unidades:number;numeroLote?:string;validade?:string}[];chaveNfe?:string;observacao:string;gerarContaPagar:boolean;vencimento?:string;parcelas?:number;chaveOperacao:string};
 const root='/compras';
 const url=(id:string)=>root+'/'+encodeURIComponent(id);
 export const comprasApi={
