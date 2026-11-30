@@ -36,8 +36,8 @@ const additional:Item[]=[
 ];
 const secondary:Item[]=[{to:'/estoque/importar-xml',label:'Importar XML',icon:FileUp,manager:true},{to:'/configuracoes',label:'Configurações',icon:Settings}];
 // Preserve the existing permissions and module checks. Grouping only changes presentation.
-const groups=[{label:'Operação',items:primary.slice(0,5)},{label:'Mercadorias',items:primary.slice(5,8)},{label:'Clientes',items:primary.slice(8,11)},{label:'Gestão',items:primary.slice(11)}];
-const allItems=[...primary,...additional,...secondary];
+const groups=[{label:'Operação',items:primary.slice(0,5)},{label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{label:'Clientes',items:primary.slice(8,11)},{label:'Gestão',items:primary.slice(11)}];
+const allItems=[...primary,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
 const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const roleLabels:Record<string,string>={PROPRIETARIO:'Proprietário',ADMINISTRADOR:'Administrador',GERENTE:'Gerente',OPERADOR_CAIXA:'Operador de caixa',FUNCIONARIO:'Funcionário',ESTOQUISTA:'Estoquista',ENTREGADOR:'Entregador'};
 export function AppShell(){

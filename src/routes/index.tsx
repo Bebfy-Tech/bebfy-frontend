@@ -1,3 +1,4 @@
+import { DepositosPage } from '../pages/DepositosPage';
 import { FuncionariosPage } from '../pages/FuncionariosPage';
 import { ComprasPage } from '../pages/ComprasPage';
 import { FornecedoresPage } from '../pages/FornecedoresPage';
@@ -67,6 +68,7 @@ export const AppRoutes = () => (
             <Route path="clientes" element={<ClientesPage />} />
             <Route path="funcionarios" element={<FuncionariosPage />} />
             <Route path="estoque" element={<EstoquePage />} />
+            <Route element={<ModuleRoute modulo="MULTI_DEPOSITOS" />}><Route path="depositos" element={<DepositosPage />} /></Route>
             <Route element={<ModuleRoute modulo="COMPRAS_FORNECEDORES" />}><Route path="compras" element={<ComprasPage />} /></Route>
             <Route element={<ModuleRoute modulo="COMPRAS_FORNECEDORES" />}><Route path="estoque/importar-xml" element={<ImportarXmlPage />} /></Route>
             <Route element={<ModuleRoute modulo="FIADOS" />}><Route path="fiados" element={<FiadosPage />} /></Route>

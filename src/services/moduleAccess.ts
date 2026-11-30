@@ -9,6 +9,7 @@ export const routeModules: Record<string, NomeModulo> = {
   '/caixas': 'CAIXA_PDV',
   '/delivery': 'ENTREGAS_DELIVERY',
   '/lotes': 'ESTOQUE_LOTES',
+  '/depositos': 'MULTI_DEPOSITOS',
   '/estoque/importar-xml': 'COMPRAS_FORNECEDORES',
   '/fornecedores': 'COMPRAS_FORNECEDORES',
   '/compras': 'COMPRAS_FORNECEDORES',
