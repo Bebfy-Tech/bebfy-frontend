@@ -258,12 +258,29 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   // The users endpoint must not expose password hashes.
   expect(await employees.text()).not.toMatch(/"senha"\s*:/);
 
+  // An additional package is scanned and selected manually; remove it before the legacy cash totals scenario.
+  const packageHeaders={'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior};
+  const packageProductResponse=await request.get(API+'/produtos',{headers:packageHeaders});
+  const packageProduct=(await packageProductResponse.json() as Array<{id:number;nome:string}>).find(p=>p.nome==='Cerveja Teste Playwright 350ml')!;
+  const pack=await request.post(API+'/produtos/'+packageProduct.id+'/embalagens',{headers:packageHeaders,data:{nome:'Caixa QA',codigoBarras:'7890000000026',fatorConversao:2,precoVenda:25,ativo:true}});
+  expect(pack.status()).toBe(201);
+  const packId=(await pack.json()).id;
   // Complete real counter sales through the current two-step checkout.
   await a.goto('/'+SLUG+'/pdv');
   await expect(a.getByRole('heading', { name: 'Frente de Caixa' })).toBeVisible();
   await a.getByLabel('Saldo inicial (R$)').fill('20,00');
   await a.getByRole('button', { name: 'Abrir meu caixa' }).click();
   const search = a.getByLabel('Buscar produto ou código de barras');
+  await search.fill('7890000000026');
+  await search.press('Enter');
+  const cart=a.locator('.pdv3-cart-table');
+  await expect(cart.getByText(/Caixa QA/)).toBeVisible();
+  await search.fill('Cerveja Teste Playwright 350ml');
+  await a.getByLabel('Adicionar embalagem de Cerveja Teste Playwright 350ml').selectOption(packId);
+  await expect(cart.locator('tbody tr')).toHaveCount(1);
+  await expect(cart.locator('.pdv3-qty b')).toHaveText('2');
+  await cart.getByRole('button',{name:'Remover Cerveja Teste Playwright 350ml'}).click();
+  await expect(cart.locator('tbody tr')).toHaveCount(0);
   await search.fill('Cerveja Teste Playwright 350ml');
   await a.getByRole('button', { name: 'Adicionar unidade de Cerveja Teste Playwright 350ml' }).click();
   await a.getByRole('button', { name: 'Receber venda' }).click();

@@ -1,0 +1,31 @@
+import {useState} from 'react';
+import {api} from '../services/api';
+import {Modal,Notice,mensagemErro} from './ui';
+import type {Linha} from '../services/operacional';
+type LinhaNova={nome:string;codigoBarras:string;precoVendaVarejo:string;precoCusto:string};
+type Resposta={confirmacao:string;itens:Array<{id?:number;nome:string;anterior?:string|null;novo?:string;codigoBarras?:string;precoVendaVarejo?:string|number;precoCusto?:string|number}>;alterados?:number;criados?:number};
+const nova=():LinhaNova=>({nome:'',codigoBarras:'',precoVendaVarejo:'',precoCusto:''});
+const campos=[['precoVendaVarejo','Preço de varejo'],['precoVendaAtacado','Preço de atacado'],['precoCusto','Custo'],['estoqueMinimo','Estoque mínimo'],['qtdAtacadoMinima','Quantidade mínima de atacado']];
+export function ProdutosMassa({produtos,modoInicial,onClose,onSaved}:{produtos:Linha[];modoInicial:'editar'|'cadastrar';onClose:()=>void;onSaved:(m:string)=>void}){
+ const [ids,setIds]=useState<number[]>([]),[busca,setBusca]=useState(''),[campo,setCampo]=useState('precoVendaVarejo'),[modo,setModo]=useState('PERCENTUAL'),[valor,setValor]=useState(''),[linhas,setLinhas]=useState<LinhaNova[]>([nova()]),[previa,setPrevia]=useState<{dados:object;resposta:Resposta}|null>(null),[busy,setBusy]=useState(false),[erro,setErro]=useState('');
+ const cadastro=modoInicial==='cadastrar',quantidade=campo==='estoqueMinimo'||campo==='qtdAtacadoMinima';
+ const visiveis=produtos.filter(p=>p.ativo&&String(p.nome??'').toLowerCase().includes(busca.toLowerCase()));
+ const endpoint='/produtos/massa/'+modoInicial;
+ const invalidar=()=>{setPrevia(null);setErro('')};
+ const alterar=(i:number,k:keyof LinhaNova,v:string)=>{invalidar();setLinhas(a=>a.map((l,j)=>j===i?{...l,[k]:v}:l))};
+ const fechar=()=>{if(!busy&&(!previa&&!ids.length&&linhas.every(l=>Object.values(l).every(v=>!v))||window.confirm('Descartar alterações em massa?')))onClose()};
+ async function consultar(){
+  if(busy)return;setErro('');setPrevia(null);
+  if(cadastro&&linhas.some(l=>!l.nome.trim()||!l.codigoBarras.trim()||!l.precoVendaVarejo.trim()||!l.precoCusto.trim())||!cadastro&&(!ids.length||!valor.trim())){setErro('Preencha todos os campos obrigatórios.');return}
+  const numero=(v:string)=>Number(v.replace(',','.'));
+  const dados=cadastro?{linhas:linhas.map(l=>({...l,precoVendaVarejo:numero(l.precoVendaVarejo),precoCusto:numero(l.precoCusto)}))}:{ids,campo,modo:quantidade?'DEFINIR':modo,valor:numero(valor)};
+  setBusy(true);try{const r=await api.post<Resposta>(endpoint,dados);setPrevia({dados,resposta:r.data})}catch(e){setErro(mensagemErro(e))}finally{setBusy(false)}
+ }
+ async function confirmar(){
+  if(!previa||busy)return;setBusy(true);setErro('');
+  try{const r=await api.post<Resposta>(endpoint,{...previa.dados,confirmacao:previa.resposta.confirmacao});onSaved(cadastro?r.data.criados+' produtos cadastrados.':r.data.alterados+' produtos alterados.');onClose()}catch(e){setErro(mensagemErro(e));setPrevia(null)}finally{setBusy(false)}
+ }
+ return <Modal title={cadastro?'Cadastro em massa':'Edição em massa'} wide busy={busy} onClose={fechar}><Notice message={erro}/><p className="bp-note">Até 100 produtos por operação. Confira a prévia antes de confirmar. Nenhuma alteração no saldo de estoque.</p>
+ {!cadastro?<><label className="bp-field"><span>Pesquisar produtos ativos</span><input value={busca} onChange={e=>setBusca(e.target.value)}/></label><p>{ids.length} selecionados</p><div className="bp-table-wrap" style={{maxHeight:200,overflow:'auto'}}><table><thead><tr><th>Selecionar</th><th>Produto</th><th>Varejo</th></tr></thead><tbody>{visiveis.map(p=><tr key={String(p.id)}><td><input aria-label={'Selecionar '+p.nome} type="checkbox" disabled={busy||(!ids.includes(Number(p.id))&&ids.length>=100)} checked={ids.includes(Number(p.id))} onChange={e=>{invalidar();setIds(a=>e.target.checked?[...a,Number(p.id)]:a.filter(x=>x!==Number(p.id)))}}/></td><td>{String(p.nome)}</td><td>{String(p.precoVendaVarejo)}</td></tr>)}</tbody></table></div><div className="bp-fields"><label className="bp-field"><span>Campo</span><select disabled={busy} value={campo} onChange={e=>{invalidar();setCampo(e.target.value)}}>{campos.map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><label className="bp-field"><span>Operação</span><select disabled={busy||quantidade} value={quantidade?'DEFINIR':modo} onChange={e=>{invalidar();setModo(e.target.value)}}><option value="DEFINIR">Definir valor</option><option value="VALOR">Aumentar/reduzir em reais</option><option value="PERCENTUAL">Aumentar/reduzir em %</option></select></label><label className="bp-field"><span>Valor</span><input type="number" step={quantidade?1:0.01} disabled={busy} value={valor} onChange={e=>{invalidar();setValor(e.target.value)}}/></label></div></>:<><div className="bp-table-wrap" style={{maxHeight:300,overflow:'auto'}}><table><thead><tr><th>Nome</th><th>Código de barras</th><th>Varejo (R$)</th><th>Custo (R$)</th><th>Ação</th></tr></thead><tbody>{linhas.map((l,i)=><tr key={i}>{(['nome','codigoBarras','precoVendaVarejo','precoCusto'] as const).map(k=><td key={k}><input aria-label={k+' '+(i+1)} disabled={busy} value={l[k]} onChange={e=>alterar(i,k,e.target.value)}/></td>)}<td><button type="button" disabled={busy||linhas.length===1} onClick={()=>{invalidar();setLinhas(a=>a.filter((_,j)=>j!==i))}}>Remover</button></td></tr>)}</tbody></table></div><button type="button" className="bp-secondary" disabled={busy||linhas.length>=100} onClick={()=>{invalidar();setLinhas(a=>[...a,nova()])}}>Adicionar linha</button></>}
+ <div className="bp-price-tools"><button type="button" className="bp-secondary" disabled={busy} onClick={()=>void consultar()}>Gerar prévia</button></div>{previa&&<><h3>Prévia das alterações</h3><div className="bp-table-wrap" style={{maxHeight:220,overflow:'auto'}}><table><thead><tr><th>Produto</th><th>{cadastro?'Código':'Anterior'}</th><th>{cadastro?'Varejo':'Novo'}</th></tr></thead><tbody>{previa.resposta.itens.map((p,i)=><tr key={i}><td>{p.nome}</td><td>{cadastro?p.codigoBarras:p.anterior??'—'}</td><td>{cadastro?p.precoVendaVarejo:p.novo}</td></tr>)}</tbody></table></div><button type="button" className="bp-primary" disabled={busy} onClick={()=>void confirmar()}>Confirmar {cadastro?'cadastro':'alterações'}</button></>}</Modal>
+}
