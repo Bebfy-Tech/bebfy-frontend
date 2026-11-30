@@ -633,6 +633,75 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
   const width = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, viewport: window.innerWidth }));
   expect(width.scroll).toBeLessThanOrEqual(width.viewport + 4);
 
+  if(process.env.GITHUB_REF_NAME==='refactor/atacado-frontend'){
+    await test.step('28: interface mobile de depósitos, bloqueio real e estado controlado',async()=>{
+      const token=await page.evaluate(()=>localStorage.getItem('@Bebfy:token'));
+      const denied=await request.get(API+'/depositos',{headers:{'x-tenant':SLUG,Authorization:'Bearer '+token}});
+      expect(denied.status()).toBe(403);
+      await page.goto('/'+SLUG+'/depositos');
+      await expect(page.getByRole('heading',{name:'Módulo não disponível',exact:true})).toBeVisible();
+      // The feature is intentionally unavailable commercially. Intercept ONLY in this
+      // browser context, without altering any real module or warehouse data.
+      const deposito={id:'qa-deposito',codigo:'QA',nome:'Depósito QA',endereco:null,responsavel:'Responsável QA',principal:true,ativo:true,permiteVenda:true,permiteCompra:true,quantidade:30,reservada:5,valor:60};
+      const origin={id:deposito.id,nome:deposito.nome,codigo:deposito.codigo};
+      const dest={id:'qa-destino',nome:'Depósito destino QA',codigo:'DST'};
+      let situacao='EM_TRANSITO',recebida=0;
+      const transferencia=()=>({id:'qa-transferencia',origemId:origin.id,destinoId:dest.id,origem:origin,destino:dest,status:situacao,atualizadoEm:'2026-11-30T12:00:00.000Z',criadoEm:'2026-11-30T12:00:00.000Z',itens:[{produtoId:9001,quantidade:10,recebida,produto:{id:9001,nome:'Bebida QA depósito'}}],eventos:[]});
+      const cors={'access-control-allow-origin':new URL(page.url()).origin,'access-control-allow-headers':'authorization,content-type,x-tenant','access-control-allow-methods':'GET,PATCH,POST,OPTIONS'};
+      await page.route(API+'/auth/modulos',async route=>{const response=await route.fetch();const body=await response.json();await route.fulfill({response,json:{...body,modulos:{...body.modulos,MULTI_DEPOSITOS:true}}})});
+      await page.route(API+'/depositos**',async route=>{
+        const url=new URL(route.request().url()),path=url.pathname,method=route.request().method();
+        if(method==='OPTIONS'){await route.fulfill({status:204,headers:cors});return}
+        let data:unknown;
+        if(path==='/depositos/resumo')data={depositosAtivos:2,fisico:30,reservado:5,disponivel:25,emTransito:10-recebida,pendentes:1,valorEstoque:60,depositos:[deposito,{...deposito,...dest,principal:false,quantidade:0,reservada:0}]};
+        else if(path==='/depositos/saldos'){const filtro=url.searchParams.get('q');const itens=filtro&&filtro!=='Bebida QA'?[]:[{depositoId:deposito.id,produtoId:9001,quantidade:30,reservada:5,disponivel:25,deposito:origin,produto:{id:9001,nome:'Bebida QA depósito',codigoBarras:'123456',precoCusto:2}}];data={total:itens.length,pagina:1,limite:50,itens}}
+        else if(path==='/depositos/transferencias')data={total:1,pagina:1,limite:20,itens:[transferencia()]};
+        else if(path==='/depositos/transferencias/qa-transferencia'){
+          if(method==='PATCH'){const dto=route.request().postDataJSON();expect(dto.acao).toBe('RECEBER');expect(dto.itens).toEqual([{produtoId:9001,quantidade:4}]);recebida=4;situacao='PARCIAL'}
+          data=transferencia();
+        }else if(path==='/depositos')data=[deposito,{...deposito,...dest,principal:false}];
+        else{await route.fulfill({status:404,headers:cors,json:{message:'Rota de teste não prevista'}});return}
+        await route.fulfill({status:200,headers:cors,json:data});
+      });
+      try{
+        await page.reload();
+        await expect(page.getByRole('heading',{name:'Gestão de depósitos',exact:true})).toBeVisible();
+        await expect(page.getByRole('row').filter({hasText:'Depósito QA'})).toContainText('Responsável QA');
+        await page.getByRole('button',{name:'Posição de estoque',exact:true}).click();
+        await page.getByLabel('Filtrar depósito').selectOption(deposito.id);
+        await expect(page.getByRole('row').filter({hasText:'Bebida QA depósito'})).toContainText('25');
+        await page.getByLabel('Pesquisar produto').fill('Bebida QA');
+        await page.getByRole('button',{name:'Buscar',exact:true}).click();
+        await expect(page.getByRole('row').filter({hasText:'Bebida QA depósito'})).toBeVisible();
+        await expect(page.getByRole('button',{name:'Imprimir relatório'})).toBeEnabled();
+        const mobileWidth=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+        expect(mobileWidth.scroll).toBeLessThanOrEqual(mobileWidth.viewport+4);
+        await testInfo.attach('depositos-mobile',{body:await page.screenshot(),contentType:'image/png'});
+        await page.getByRole('button',{name:'Transferências',exact:true}).click();
+        await page.getByRole('button',{name:'Consultar',exact:true}).click();
+        const dialog=page.getByRole('dialog',{name:'Detalhes da transferência'});
+        await expect(dialog).toContainText('Em trânsito');
+        await dialog.getByRole('button',{name:'Receber',exact:true}).click();
+        await dialog.getByLabel('Receber Bebida QA depósito').fill('4');
+        await dialog.getByRole('button',{name:'Confirmar receber',exact:true}).click();
+        await expect(dialog).toContainText('Recebimento parcial');
+        await dialog.getByRole('button',{name:'Fechar janela'}).click();
+        await expect(page.getByRole('row').filter({hasText:'Recebimento parcial'})).toBeVisible();
+        // Desktop viewport with the same authenticated browser and isolated responses.
+        await page.setViewportSize({width:1440,height:900});
+        await page.getByRole('button',{name:'Depósitos',exact:true}).click();
+        await expect(page.getByRole('heading',{name:'Gestão de depósitos'})).toBeVisible();
+        await testInfo.attach('depositos-desktop',{body:await page.screenshot(),contentType:'image/png'});
+      }finally{
+        await page.unroute(API+'/depositos**');
+        await page.unroute(API+'/auth/modulos');
+        await page.setViewportSize({width:393,height:851});
+        await page.reload();
+      }
+      await expect(page.getByRole('heading',{name:'Módulo não disponível',exact:true})).toBeVisible();
+    });
+  }
+
   // Stage 24 runs after the operational journey, using the same disposable CI
   // database. Terms publication is intentionally last because it gates all tenants.
   const db = new URL(process.env.DATABASE_URL || 'postgresql://invalid/invalid');
