@@ -244,12 +244,29 @@ export const saasApi = {
 /** Commercial presets mirror the backend; unfinished modules cannot be sold. */
 export const PENDENTES: NomeModulo[] = ['PEDIDOS_ATACADO','TABELA_PRECO_VOLUME','ROTAS_CAMINHOES','CREDITO_B2B','MULTI_DEPOSITOS','PORTAL_B2B','COMODATO_EQUIPAMENTOS','VENDEDORES_EXTERNOS','OPERACAO_OFFLINE'];
 export const DISPONIVEIS = MODULOS.filter(m=>!PENDENTES.includes(m.key));
-export const PLANOS_PADRAO: Record<TipoPlanoSaas,NomeModulo[]> = {
+export const MODULOS_LEGADOS: NomeModulo[] = ['CAIXA_PDV','FIADOS','VASILHAMES_RETORNAVEIS','ENTREGAS_DELIVERY','ESTOQUE_LOTES','COMPRAS_FORNECEDORES','RELATORIOS_AVANCADOS'];
+export const MODULOS_ADICIONAIS: NomeModulo[] = ['MULTI_DEPOSITOS','PORTAL_B2B','COMODATO_EQUIPAMENTOS','VENDEDORES_EXTERNOS','OPERACAO_OFFLINE'];
+export const MODULOS_PREVISTOS_POR_PLANO: Record<TipoPlanoSaas,NomeModulo[]> = {
  VAREJO_BASICO:['CAIXA_PDV','FIADOS'],
- VAREJO_PRO:DISPONIVEIS.map(m=>m.key),
- ATACADO_FULL:DISPONIVEIS.map(m=>m.key),
+ VAREJO_PRO:[...MODULOS_LEGADOS],
+ ATACADO_FULL:[...MODULOS_LEGADOS,'PEDIDOS_ATACADO','TABELA_PRECO_VOLUME','ROTAS_CAMINHOES','CREDITO_B2B'],
  PERSONALIZADO:[],
 };
+export const PLANOS_PADRAO = Object.fromEntries(Object.entries(MODULOS_PREVISTOS_POR_PLANO).map(([tipo,modulos])=>[tipo,modulos.filter(m=>DISPONIVEIS.some(d=>d.key===m))])) as Record<TipoPlanoSaas,NomeModulo[]>;
+export const DEPENDENCIAS_MODULOS: Partial<Record<NomeModulo,readonly NomeModulo[]>> = {
+ PEDIDOS_ATACADO:['ESTOQUE_LOTES','TABELA_PRECO_VOLUME'],
+ ROTAS_CAMINHOES:['PEDIDOS_ATACADO'],
+ MULTI_DEPOSITOS:['ESTOQUE_LOTES'],
+ PORTAL_B2B:['PEDIDOS_ATACADO'],
+ VENDEDORES_EXTERNOS:['PEDIDOS_ATACADO'],
+ OPERACAO_OFFLINE:['CAIXA_PDV'],
+};
 export function moduloLiberado(empresa:EmpresaSaas,modulo:NomeModulo):boolean {
- return !PENDENTES.includes(modulo) && (empresa.modulosAtivos.find(m=>m.modulo===modulo)?.ativo ?? (empresa.planoId==null || Boolean(empresa.plano?.modulosPadrao?.includes(modulo))));
+ const contratados=empresa.planoId==null?MODULOS_LEGADOS:empresa.plano?.modulosPadrao??[];
+ const permitido=(key:NomeModulo,caminho:ReadonlySet<NomeModulo>):boolean=>{
+  if(caminho.has(key)||!DISPONIVEIS.some(d=>d.key===key))return false;
+  const ativo=empresa.modulosAtivos.find(m=>m.modulo===key)?.ativo??contratados.includes(key);
+  return ativo&&(DEPENDENCIAS_MODULOS[key]??[]).every(dep=>permitido(dep,new Set([...caminho,key])));
+ };
+ return permitido(modulo,new Set());
 }
