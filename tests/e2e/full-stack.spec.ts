@@ -238,6 +238,108 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(a.getByRole('complementary',{name:'Menu da distribuidora'})
     .getByRole('link',{name:/Fornecedores/})).toBeVisible();
 
+  if(process.env.BEBFY_PEDIDOS_ATACADO_ENABLED==='true')await test.step('31–37: jornada comercial real no navegador',async()=>{
+    const headers={'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior};
+    const base='/atacado/comercial';
+    const get=async(path:string)=>{const r=await request.get(API+path,{headers});expect(r.status(),await r.text()).toBe(200);return r.json()};
+    const post=async(path:string,data:unknown)=>{const r=await request.post(API+path,{headers,data});expect(r.status(),await r.text()).toBe(201);return r.json()};
+    const patch=async(path:string,data:unknown)=>{const r=await request.patch(API+path,{headers,data});expect(r.status(),await r.text()).toBe(200);return r.json()};
+    const modulos=(await get('/auth/modulos')).modulos;
+    const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B'];
+    for(const modulo of habilitar){const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:true}});expect(r.status(),await r.text()).toBe(200)}
+    try{
+      const ativos=(await get('/auth/modulos')).modulos;
+      for(const m of habilitar)expect(ativos[m]).toBe(true);
+      const produto=(await get(base+'/referencias/produtos')).find((x:any)=>x.nome==='Cerveja Teste Playwright 350ml');
+      const cliente=(await get(base+'/referencias/clientes')).find((x:any)=>x.nome==='Cliente QA Playwright');
+      const funcionario=(await get(base+'/referencias/funcionarios')).find((x:any)=>x.codigo===1);
+      expect(produto).toBeTruthy();expect(cliente).toBeTruthy();expect(funcionario).toBeTruthy();
+      const tabela=await post(base+'/tabelas',{nome:'Tabela Comercial QA',descricao:null,ativo:true,vigenciaInicio:null,vigenciaFim:null,descontoMaximo:5});
+      await patch(base+'/tabelas/'+tabela.id+'/faixas',{revisao:0,produtoId:produto.id,faixas:[{minimoUnidades:1,precoUnitario:10}]});
+      const vendedor=await post(base+'/vendedores',{funcionarioId:funcionario.id,ativo:true,comissaoPercentual:3.5,territorio:null});
+      const perfil=await post(base+'/clientes',{clienteId:cliente.id,tabelaId:tabela.id,vendedorId:vendedor.id,ativo:true,segmento:null,contatoCompras:null,emailCompras:null,prazoDias:30,pedidoMinimo:0,enderecoEntrega:'Endereço padrão QA',observacao:null});
+      await a.goto('/'+SLUG+'/comercial');
+      await expect(a.getByRole('heading',{name:'Gestão Comercial',exact:true})).toBeVisible();
+      await a.getByRole('button',{name:'Clientes B2B',exact:true}).click();
+      const clienteLinha=a.getByRole('row').filter({hasText:cliente.nome});
+      await clienteLinha.getByRole('button',{name:'Endereços e histórico'}).click();
+      let dlg=a.getByRole('dialog');
+      await dlg.getByRole('button',{name:'Novo endereço'}).click();
+      await dlg.getByLabel('Nome da unidade').fill('Filial navegador QA');
+      await dlg.getByLabel('Endereço completo').fill('Rua Comercial QA, 123');
+      await dlg.getByRole('button',{name:'Salvar endereço'}).click();
+      await expect(dlg.getByRole('row').filter({hasText:'Filial navegador QA'})).toBeVisible();
+      const end=(await get(base+'/clientes/'+perfil.id+'/enderecos')).itens[0];
+      expect(end.endereco).toBe('Rua Comercial QA, 123');
+      await a.keyboard.press('Escape');
+      if(await dlg.isVisible())await dlg.getByRole('button',{name:/fechar/i}).first().click();
+      await a.getByRole('button',{name:'Orçamentos',exact:true}).click();
+      await a.getByRole('button',{name:'Novo orçamento',exact:true}).click();
+      dlg=a.getByRole('dialog');
+      await dlg.getByLabel('Cliente B2B',{exact:true}).selectOption(perfil.id);
+      await dlg.getByLabel('Endereço de entrega',{exact:true}).selectOption(end.id);
+      await dlg.getByLabel('Pagamento',{exact:true}).selectOption('PRAZO');
+      await dlg.getByRole('button',{name:'Buscar produtos',exact:true}).click();
+      await dlg.getByLabel('Produto',{exact:true}).selectOption(String(produto.id));
+      await dlg.getByLabel('Quantidade',{exact:true}).fill('5');
+      await dlg.getByRole('button',{name:'Adicionar produto',exact:true}).click();
+      await expect(dlg.getByRole('row').filter({hasText:produto.nome})).toBeVisible();
+      await dlg.getByRole('button',{name:'Salvar orçamento',exact:true}).click();
+      const linha=a.getByRole('row').filter({hasText:cliente.nome});
+      await linha.getByRole('button',{name:'Consultar',exact:true}).click();
+      dlg=a.getByRole('dialog');
+      await expect(dlg).toContainText('Rua Comercial QA, 123');
+      await expect(dlg.getByRole('button',{name:'Imprimir / salvar PDF'})).toBeEnabled();
+      a.once('dialog',d=>d.accept());
+      await dlg.getByRole('button',{name:'Converter em pedido'}).click();
+      await expect(a.getByText('Pedido criado. Acesse a seção de pedidos para aprovar.')).toBeVisible();
+      await a.getByRole('button',{name:'Pedidos e reservas',exact:true}).click();
+      await a.getByRole('row').filter({hasText:cliente.nome}).getByRole('button',{name:'Consultar',exact:true}).click();
+      dlg=a.getByRole('dialog');
+      await dlg.getByLabel('Depósito de origem').selectOption('principal-'+enterprise!.id);
+      await dlg.getByRole('button',{name:'Consultar crédito atual'}).click();
+      await expect(dlg).toContainText('Elegível na consulta');
+      a.once('dialog',d=>d.accept());
+      await dlg.getByRole('button',{name:'Aprovar e reservar'}).click();
+      await expect(a.getByText('Pedido aprovado e mercadorias reservadas.')).toBeVisible();
+      const pedido=(await get('/atacado/pedidos')).itens.find((p:any)=>p.perfilId===perfil.id);
+      expect(pedido.status).toBe('RESERVADO');expect(Number(pedido.total)).toBe(50);
+      const credito=await get(base+'/clientes/'+perfil.id+'/credito');expect(Number(credito.comprometido)).toBe(50);
+      await testInfo.attach('comercial-pedidos-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      await a.getByRole('button',{name:'Vendedores',exact:true}).click();
+      await a.getByRole('button',{name:'Metas e comissões'}).click();
+      dlg=a.getByRole('dialog');
+      await expect(dlg).toContainText('Comissão prevista');
+      await dlg.getByLabel('Meta mensal (R$)').fill('1000');
+      await dlg.getByRole('button',{name:'Salvar meta mensal'}).click();
+      await expect(dlg.getByText('Meta salva.')).toBeVisible();
+      const mes=new Date(Date.now()-10800000).toISOString().slice(0,7);
+      const desempenho=await get(base+'/vendedores/'+vendedor.id+'/desempenho?mes='+mes);
+      expect(Number(desempenho.meta)).toBe(1000);expect(Number(desempenho.comissaoPrevista)).toBe(1.75);
+      await a.setViewportSize({width:393,height:851});
+      await expect(dlg.getByLabel('Meta mensal (R$)')).toBeVisible();
+      await testInfo.attach('comercial-metas-mobile',{body:await a.screenshot(),contentType:'image/png'});
+      await a.setViewportSize({width:1440,height:900});
+      await a.keyboard.press('Escape');
+      if(await dlg.isVisible())await dlg.getByRole('button',{name:/fechar/i}).first().click();
+      await a.getByRole('button',{name:'Pedidos e reservas',exact:true}).click();
+      await a.getByRole('row').filter({hasText:cliente.nome}).getByRole('button',{name:'Consultar',exact:true}).click();
+      dlg=a.getByRole('dialog');
+      await dlg.getByRole('button',{name:'Cancelar e liberar reserva'}).click();
+      await dlg.getByLabel('Justificativa').fill('Encerramento de homologação QA');
+      await dlg.getByRole('button',{name:'Confirmar cancelamento'}).click();
+      await expect(a.getByText('Pedido cancelado.')).toBeVisible();
+      expect((await get('/atacado/pedidos/'+pedido.id)).status).toBe('CANCELADO');
+      expect(Number((await get(base+'/clientes/'+perfil.id+'/credito')).comprometido)).toBe(0);
+    }finally{
+      // Restore only modules changed for this isolated journey.
+      for(const modulo of [...habilitar].reverse())if(!modulos[modulo]){
+        const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:false}});
+        expect(r.status(),await r.text()).toBe(200);
+      }
+    }
+  });
+
   await a.goto('/'+SLUG+'/lotes');
   await expect(a.getByRole('heading', { name: 'Lotes e validade' })).toBeVisible();
   await a.getByRole('button', { name: 'Novo lote' }).click();

@@ -41,6 +41,10 @@ jobs:
       BEBFY_TEST_PHONE: '62999999999'
       BEBFY_MULTI_DEPOSITOS_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       VITE_MULTI_DEPOSITOS_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
+      BEBFY_COMERCIAL_ATACADO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
+      BEBFY_PEDIDOS_ATACADO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
+      BEBFY_CREDITO_B2B_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
+      VITE_COMERCIAL_ATACADO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       VITE_API_URL: http://localhost:3000
       E2E_API_URL: http://localhost:3000
       E2E_BASE_URL: http://localhost:4173
@@ -79,6 +83,8 @@ jobs:
         working-directory: backend
         run: npx ts-node scripts/seed-e2e-saas-operator.ts
       - name: Boot NestJS API
+        env:
+          NODE_ENV: ${{ github.ref_name == 'refactor/atacado-frontend' && 'test' || 'development' }}
         working-directory: backend
         run: |
           (if test -f dist/src/main.js; then node dist/src/main.js; else node dist/main.js; fi) > /tmp/bebfy-api.log 2>&1 &
