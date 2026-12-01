@@ -5,7 +5,7 @@ export type ItemNegociado=Omit<ItemOrcamento,'descontoPercentual'>&{produtoNome:
 export type Condicoes={enderecoId?:string|null;enderecoNome?:string|null;clienteNome:string;clienteId:string;tabelaId:string;vendedorNome:string|null;pagamento:'AVISTA'|'PRAZO';prazoDias:number;enderecoEntrega:string|null};
 export type OrcamentoDados={perfilId:string;enderecoId?:string|null;validadeAte:string;itens:ItemOrcamento[];observacao:string|null;pagamento:'AVISTA'|'PRAZO'};
 export type Orcamento={id:string;perfilId:string;revisao:number;status:'ABERTO'|'CONVERTIDO'|'CANCELADO';validadeAte:string;itens:ItemNegociado[];condicoes:Condicoes;total:string;observacao:string|null;criadoEm:string;pedido?:{id:string;status:string}|null};
-export type Pedido={id:string;perfilId:string;orcamentoId:string;status:'RASCUNHO'|'RESERVADO'|'CANCELADO'|'EXPIRADO';revisao:number;depositoId:string|null;reservaAte:string|null;condicoes:Condicoes;total:string;valorPrazo:string;criadoEm:string;itens?:{id:string;produtoId:number;unidades:number;snapshot:ItemNegociado;total:string}[];_count?:{itens:number}};
+export type Pedido={id:string;perfilId:string;orcamentoId:string;status:'RASCUNHO'|'RESERVADO'|'CANCELADO'|'EXPIRADO'|'EXPEDIDO';revisao:number;depositoId:string|null;reservaAte:string|null;condicoes:Condicoes;total:string;valorPrazo:string;criadoEm:string;itens?:{id:string;produtoId:number;unidades:number;snapshot:ItemNegociado;total:string}[];_count?:{itens:number}};
 const get=<T>(url:string,params?:object)=>api.get<T>('/atacado/'+url,{params}).then(r=>r.data);
 const post=<T>(url:string,d:unknown)=>api.post<T>('/atacado/'+url,d).then(r=>r.data);
 export const pedidosApi={

@@ -8,7 +8,7 @@ import {depositoApi} from '../services/depositos';
 import type {Deposito} from '../services/depositos';
 import {ComercialImpressao} from './ComercialImpressao';
 import {useAuth} from '../contexts/AuthContext';
-const labels={RASCUNHO:'Aguardando aprovação',RESERVADO:'Reservado',CANCELADO:'Cancelado',EXPIRADO:'Expirado'};
+const labels={RASCUNHO:'Aguardando aprovação',RESERVADO:'Reservado',CANCELADO:'Cancelado',EXPIRADO:'Expirado',EXPEDIDO:'Expedido'};
 const data=(s:string|null)=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const vencida=(p:Pedido)=>p.status==='RESERVADO'&&!!p.reservaAte&&new Date(p.reservaAte).getTime()<=Date.now();
 export function ComercialPedidos(){
