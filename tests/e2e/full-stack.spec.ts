@@ -306,6 +306,45 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       expect(pedido.status).toBe('RESERVADO');expect(Number(pedido.total)).toBe(50);
       const credito=await get(base+'/clientes/'+perfil.id+'/credito');expect(Number(credito.comprometido)).toBe(50);
       await testInfo.attach('comercial-pedidos-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      // A separação tem interface própria; a conferência exige outro operador.
+      await a.goto('/'+SLUG+'/operacao-atacado');
+      await expect(a.getByRole('heading',{name:'Operação de atacado',exact:true})).toBeVisible();
+      const abrirOperacao=async()=>{
+        await a.getByRole('row').filter({hasText:cliente.nome}).getByRole('button',{name:'Abrir pedido',exact:true}).click();
+        return a.getByRole('dialog');
+      };
+      let opDlg=await abrirOperacao();
+      await opDlg.getByRole('button',{name:'Iniciar separação',exact:true}).click();
+      await expect(opDlg).toHaveCount(0);
+      opDlg=await abrirOperacao();
+      await expect(opDlg).toContainText('Em separação');
+      await opDlg.getByRole('spinbutton',{name:/Quantidade de/}).fill('5');
+      await opDlg.getByRole('button',{name:'Salvar quantidades',exact:true}).click();
+      await expect(opDlg).toHaveCount(0);
+      opDlg=await abrirOperacao();
+      a.once('dialog',d=>d.accept());
+      await opDlg.getByRole('button',{name:'Enviar para conferência',exact:true}).click();
+      await expect(opDlg).toHaveCount(0);
+      opDlg=await abrirOperacao();
+      await expect(opDlg).toContainText('Em conferência');
+      await expect(opDlg.getByRole('button',{name:'Finalizar conferência',exact:true})).toHaveCount(0);
+      await testInfo.attach('atacado-operacao-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      await a.setViewportSize({width:393,height:851});
+      await expect(opDlg.getByRole('button',{name:'Reabrir operação',exact:true})).toBeVisible();
+      await testInfo.attach('atacado-operacao-mobile',{body:await a.screenshot(),contentType:'image/png'});
+      await a.setViewportSize({width:1440,height:900});
+      await opDlg.getByRole('button',{name:'Reabrir operação',exact:true}).click();
+      await opDlg.getByRole('textbox',{name:'Motivo da devolução / reabertura'}).fill('Retorno físico QA');
+      a.once('dialog',d=>d.accept());
+      await opDlg.getByRole('button',{name:'Confirmar retorno',exact:true}).click();
+      await expect(opDlg).toHaveCount(0);
+      const fila=await get('/atacado/operacao');
+      const retorno=fila.itens.find((p:any)=>p.id===pedido.id);
+      expect(retorno.faseOperacional).toBe('AGUARDANDO');
+      expect(retorno.itens.every((i:any)=>i.separadas===0&&i.conferidas===0)).toBe(true);
+      await a.goto('/'+SLUG+'/comercial');
+      await expect(a.getByRole('heading',{name:'Gestão Comercial',exact:true})).toBeVisible();
+
       await a.getByRole('button',{name:'Vendedores',exact:true}).click();
       await a.getByRole('button',{name:'Metas e comissões'}).click();
       dlg=a.getByRole('dialog');
