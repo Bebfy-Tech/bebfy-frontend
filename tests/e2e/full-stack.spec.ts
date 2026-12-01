@@ -370,6 +370,64 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       await expect(a.getByText('Pedido cancelado.')).toBeVisible();
       expect((await get('/atacado/pedidos/'+pedido.id)).status).toBe('CANCELADO');
       expect(Number((await get(base+'/clientes/'+perfil.id+'/credito')).comprometido)).toBe(0);
+      // Real second operator for independent checking; cash dispatch requires a recorded payment.
+      const conferente=await post('/funcionarios',{nome:'Conferente Expedição QA',cpf:'55566677791',cargo:'GERENTE',descontoMaximo:0});
+      const senhaTemp='CargaQa!2026A',senhaNova='CargaQa!2026B';
+      await post('/funcionarios/'+conferente.id+'/acesso',{email:'conferente-expedicao@bebfy.invalid',senha:senhaTemp,codigo:981,permissoes:[]});
+      const entrada=await request.post(API+'/auth/login',{headers:{'x-tenant':SLUG},data:{login:'981',senha:senhaTemp}});
+      expect(entrada.status(),await entrada.text()).toBe(200);
+      const inicial=await entrada.json();
+      const troca=await request.post(API+'/auth/primeiro-acesso/alterar-senha',{headers:{'x-tenant':SLUG},data:{tokenTroca:inicial.tokenTroca,senhaAtual:senhaTemp,novaSenha:senhaNova,confirmarNovaSenha:senhaNova}});
+      expect(troca.status(),await troca.text()).toBe(200);
+      const segundo={'x-tenant':SLUG,Authorization:'Bearer '+(await troca.json()).access_token};
+      const orc=await post('/atacado/orcamentos',{perfilId:perfil.id,enderecoId:end.id,validadeAte:new Date(Date.now()+86400000).toISOString().slice(0,10),itens:[{produtoId:produto.id,embalagemId:null,quantidade:1,descontoPercentual:0}],observacao:'Expedição navegador QA',pagamento:'AVISTA'});
+      const novo=await post('/atacado/orcamentos/'+orc.id+'/converter',{revisao:orc.revisao});
+      const reserva=await post('/atacado/pedidos/'+novo.id+'/aprovar',{revisao:novo.revisao,depositoId:'principal-'+enterprise!.id,horas:24});
+      const rota='/atacado/operacao/'+novo.id;
+      const item=reserva.itens[0];
+      let fase=await post(rota+'/acao',{revisao:reserva.revisao,acao:'INICIAR'});
+      fase=await post(rota+'/acao',{revisao:fase.revisao,acao:'SEPARAR',linhas:[{id:item.id,quantidade:1}]});
+      fase=await post(rota+'/acao',{revisao:fase.revisao,acao:'ENVIAR_CONFERENCIA'});
+      for(const acao of ['CONFERIR','FINALIZAR_CONFERENCIA']){
+        const r=await request.post(API+rota+'/acao',{headers:segundo,data:{revisao:fase.revisao,acao,...(acao==='CONFERIR'?{linhas:[{id:item.id,quantidade:1}]}:{})}});
+        expect(r.status(),await r.text()).toBe(201);fase=await r.json();
+      }
+      await a.goto('/'+SLUG+'/operacao-atacado');
+      const abrirCarga=async()=>{await a.getByRole('row').filter({hasText:novo.id.slice(0,8)}).getByRole('button',{name:'Abrir pedido',exact:true}).click();return a.getByRole('dialog')};
+      let carga=await abrirCarga();
+      await carga.getByRole('button',{name:'Preparar expedição',exact:true}).click();
+      await expect(carga.getByRole('heading',{name:'Prévia de carregamento'})).toBeVisible();
+      await expect(carga.getByRole('button',{name:'Confirmar carregamento',exact:true})).toBeDisabled();
+      for(const check of await carga.getByRole('checkbox',{name:/Verificar/}).all())await check.check();
+      a.once('dialog',d=>d.accept());
+      await carga.getByRole('button',{name:'Confirmar carregamento',exact:true}).click();
+      await expect(carga).toHaveCount(0);
+      carga=await abrirCarga();
+      await carga.getByRole('button',{name:'Consultar carregamento',exact:true}).click();
+      await expect(carga.getByRole('button',{name:'Autorizar saída definitiva'})).toBeDisabled();
+      await carga.getByRole('button',{name:'Preparar recebimento'}).click();
+      await expect(carga).toContainText('PENDENTE');
+      const conta=(await get(rota+'/expedicao')).conta;
+      expect(conta.status).toBe('PENDENTE');
+      await patch('/financeiro/contas-receber/'+conta.id+'/receber',{});
+      await carga.getByRole('button',{name:'Atualizar prévia'}).click();
+      await expect(carga.getByRole('button',{name:'Autorizar saída definitiva'})).toBeEnabled();
+      await testInfo.attach('expedicao-autorizacao-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      a.once('dialog',d=>d.accept());
+      await carga.getByRole('button',{name:'Autorizar saída definitiva'}).click();
+      await expect(carga).toHaveCount(0);
+      carga=await abrirCarga();
+      await carga.getByRole('button',{name:'Consultar expedição'}).click();
+      await expect(carga.getByRole('heading',{name:'Romaneio de expedição'})).toBeVisible();
+      await expect(carga.getByRole('button',{name:'Imprimir romaneio definitivo'})).toBeEnabled();
+      await expect(carga.getByRole('button',{name:'Autorizar saída definitiva'})).toHaveCount(0);
+      expect((await get(rota+'/expedicao')).natureza).toBe('EXPEDIDO');
+      await a.setViewportSize({width:393,height:851});
+      await expect(carga.getByRole('button',{name:'Imprimir romaneio definitivo'})).toBeVisible();
+      await testInfo.attach('expedicao-romaneio-mobile',{body:await a.screenshot(),contentType:'image/png'});
+      await a.setViewportSize({width:1440,height:900});
+      await a.keyboard.press('Escape');
+
     }finally{
       // Restore only modules changed for this isolated journey.
       for(const modulo of [...habilitar].reverse())if(!modulos[modulo]){
