@@ -247,6 +247,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     const modulos=(await get('/auth/modulos')).modulos;
     const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B'];
     for(const modulo of habilitar){const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:true}});expect(r.status(),await r.text()).toBe(200)}
+    let jornadaConcluida=false;
     try{
       const ativos=(await get('/auth/modulos')).modulos;
       for(const m of habilitar)expect(ativos[m]).toBe(true);
@@ -428,9 +429,11 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       await a.setViewportSize({width:1440,height:900});
       await a.keyboard.press('Escape');
 
+      jornadaConcluida=true;
     }finally{
-      // Restore only modules changed for this isolated journey.
-      for(const modulo of [...habilitar].reverse())if(!modulos[modulo]){
+      // The CI database is disposable. Preserve the original assertion if the journey failed with an active reservation.
+      // Restore original module settings after a successful journey.
+      for(const modulo of [...habilitar].reverse())if(jornadaConcluida&&!modulos[modulo]){
         const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:false}});
         expect(r.status(),await r.text()).toBe(200);
       }
