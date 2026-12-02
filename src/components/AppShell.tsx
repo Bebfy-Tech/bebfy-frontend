@@ -39,8 +39,9 @@ const secondary:Item[]=[{to:'/estoque/importar-xml',label:'Importar XML',icon:Fi
 const comercialItem:Item={to:'/comercial',label:'Gestão Comercial',icon:BarChart3,manager:true};
 const operacaoItem:Item={to:'/operacao-atacado',label:'Separação e conferência',icon:ClipboardList};
 const frotaItem:Item={to:'/frota-atacado',label:'Veículos e motoristas',icon:Truck,manager:true};
-const groups=[{label:'Operação',items:[...primary.slice(0,5),operacaoItem,frotaItem]},{label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{label:'Clientes',items:[...primary.slice(8,11),comercialItem]},{label:'Gestão',items:primary.slice(11)}];
-const allItems=[...primary,comercialItem,operacaoItem,frotaItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
+const cargaItem:Item={to:'/cargas-atacado',label:'Cargas e rotas',icon:Truck,manager:true};
+const groups=[{label:'Operação',items:[...primary.slice(0,5),operacaoItem,frotaItem,cargaItem]},{label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{label:'Clientes',items:[...primary.slice(8,11),comercialItem]},{label:'Gestão',items:primary.slice(11)}];
+const allItems=[...primary,comercialItem,operacaoItem,frotaItem,cargaItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
 const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const roleLabels:Record<string,string>={PROPRIETARIO:'Proprietário',ADMINISTRADOR:'Administrador',GERENTE:'Gerente',OPERADOR_CAIXA:'Operador de caixa',FUNCIONARIO:'Funcionário',ESTOQUISTA:'Estoquista',ENTREGADOR:'Entregador'};
 export function AppShell(){
@@ -52,7 +53,7 @@ export function AppShell(){
  const manager=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo||'');
  const isPdv=location.pathname.endsWith('/pdv');
  const isDashboard=location.pathname===tenantPath('dashboard');
- const allowed=(i:Item)=>modulesStatus==='ready'&&(i.to!=='/frota-atacado'||hasModule(modules,'MULTI_DEPOSITOS'))&&(i.to!=='/operacao-atacado'||(hasModule(modules,'MULTI_DEPOSITOS')&&(manager||user?.cargo==='ESTOQUISTA')))&&(i.to!=='/relatorios'||manager||Boolean(user?.permissoes?.some(p=>/^RELATORIO_00[1-9]$|^RELATORIO_01[0-3]$/.test(p))))&&(!i.manager||manager)&&(!i.permissao||manager||Boolean(user?.permissoes?.includes(i.permissao)))&&hasModule(modules,routeModules[i.to])&&(i.to!='/delivery'||hasModule(modules,'CAIXA_PDV'));
+ const allowed=(i:Item)=>modulesStatus==='ready'&&(!['/frota-atacado','/cargas-atacado'].includes(i.to)||hasModule(modules,'MULTI_DEPOSITOS'))&&(i.to!=='/operacao-atacado'||(hasModule(modules,'MULTI_DEPOSITOS')&&(manager||user?.cargo==='ESTOQUISTA')))&&(i.to!=='/relatorios'||manager||Boolean(user?.permissoes?.some(p=>/^RELATORIO_00[1-9]$|^RELATORIO_01[0-3]$/.test(p))))&&(!i.manager||manager)&&(!i.permissao||manager||Boolean(user?.permissoes?.includes(i.permissao)))&&hasModule(modules,routeModules[i.to])&&(i.to!='/delivery'||hasModule(modules,'CAIXA_PDV'));
  const activeItem=allItems.find(i=>location.pathname===tenantPath(i.to));
  const parentItem=activeItem&&allItems.find(i=>i!==activeItem&&activeItem.to.startsWith(i.to+'/'));
  const matches=(i:Item)=>allowed(i)&&normalized(i.label+' '+i.to).includes(normalized(query));

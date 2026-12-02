@@ -1,6 +1,7 @@
 import { DepositosPage } from '../pages/DepositosPage';
 import { FuncionariosPage } from '../pages/FuncionariosPage';
 import { ComercialPage } from '../pages/ComercialPage';
+import { CargasAtacadoPage } from '../pages/CargasAtacadoPage';
 import { FrotaAtacadoPage } from '../pages/FrotaAtacadoPage';
 import { OperacaoAtacadoPage } from '../pages/OperacaoAtacadoPage';
 import { ComprasPage } from '../pages/ComprasPage';
@@ -69,7 +70,7 @@ export const AppRoutes = () => (
             <Route element={<ModuleRoute modulo="ESTOQUE_LOTES" />}><Route path="lotes" element={<CadastroPage key="lotes" resource="lotes" />} /></Route>
             <Route element={<ModuleRoute modulo="COMPRAS_FORNECEDORES" />}><Route path="fornecedores" element={<FornecedoresPage />} /></Route>
             <Route element={<ModuleRoute modulo="TABELA_PRECO_VOLUME" />}><Route path="comercial" element={<ComercialPage />} /></Route>
-            <Route element={<ModuleRoute modulo="PEDIDOS_ATACADO" />}><Route path="operacao-atacado" element={<OperacaoAtacadoPage />} /><Route path="frota-atacado" element={<FrotaAtacadoPage />} /></Route>
+            <Route element={<ModuleRoute modulo="PEDIDOS_ATACADO" />}><Route path="operacao-atacado" element={<OperacaoAtacadoPage />} /><Route path="frota-atacado" element={<FrotaAtacadoPage />} /><Route path="cargas-atacado" element={<CargasAtacadoPage />} /></Route>
             <Route path="clientes" element={<ClientesPage />} />
             <Route path="funcionarios" element={<FuncionariosPage />} />
             <Route path="estoque" element={<EstoquePage />} />

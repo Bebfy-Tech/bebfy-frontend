@@ -16,6 +16,7 @@ export const routeModules: Record<string, NomeModulo> = {
   '/comercial': 'TABELA_PRECO_VOLUME',
   '/operacao-atacado': 'PEDIDOS_ATACADO',
   '/frota-atacado': 'PEDIDOS_ATACADO',
+  '/cargas-atacado': 'PEDIDOS_ATACADO',
   '/fiados': 'FIADOS',
   '/vasilhames': 'VASILHAMES_RETORNAVEIS',
   '/relatorios': 'RELATORIOS_AVANCADOS',
