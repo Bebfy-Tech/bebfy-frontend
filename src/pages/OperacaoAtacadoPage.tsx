@@ -3,7 +3,7 @@ import {ClipboardList,Printer,RefreshCw,ScanBarcode,Truck} from 'lucide-react';
 import {useAuth} from '../contexts/AuthContext';
 import {Modal,Notice,mensagemErro} from '../components/ui';
 import {operacaoApi} from '../services/operacao-atacado';
-import type {PedidoOperacional,AcaoOperacional,FaseOperacional,PreviaExpedicao} from '../services/operacao-atacado';
+import type {PedidoOperacional,AcaoOperacional,FaseOperacional,PreviaExpedicao,ItemExpedicao} from '../services/operacao-atacado';
 import type {Pagina} from '../services/comercial';
 import {bebfy} from '../services/bebfy';
 import {imprimirDocumento} from '../services/impressao';
@@ -14,6 +14,8 @@ const nomes:Record<FaseOperacional,string>={AGUARDANDO:'Aguardando separação',
 const data=(s:string|null)=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const vencida=(p:PedidoOperacional)=>p.faseOperacional!=='EXPEDIDO'&&(!p.reservaAte||new Date(p.reservaAte).getTime()<=Date.now());
 const gestores=['PROPRIETARIO','ADMINISTRADOR','GERENTE'];
+// Compare loading lines by values, independently of JSONB object key order.
+const assinaturaCarga=(itens:ItemExpedicao[])=>JSON.stringify(itens.flatMap(i=>[...i.lotesSugeridos.map(l=>JSON.stringify([i.id,i.produtoId,l.loteId,l.numeroLote,l.dataVencimento,l.quantidade])),...(i.semLote?[JSON.stringify([i.id,i.produtoId,null,null,null,i.semLote])]:[])]).sort());
 export function OperacaoAtacadoPage(){
  const {user,modules,empresa}=useAuth();
  const gestor=gestores.includes(user?.cargo??''),permitido=(gestor||user?.cargo==='ESTOQUISTA')&&!!modules.PEDIDOS_ATACADO&&!!modules.MULTI_DEPOSITOS;
@@ -38,11 +40,11 @@ export function OperacaoAtacadoPage(){
  const totalChecado=previa?.carregamentoEm?linhasCarga.length:linhasCarga.filter(l=>checados[l.key]).length;
  const expedido=previa?.natureza==='EXPEDIDO',confirmado=!!previa?.carregamentoEm;
  const pagamentoLiberado=previa?.pagamento==='PRAZO'||previa?.conta?.status==='PAGO';
- const divergencia=!!previa?.carregamentoItens&&!expedido&&JSON.stringify(previa.carregamentoItens)!==JSON.stringify(previa.itens);
+ const divergencia=!!previa?.carregamentoItens&&!expedido&&assinaturaCarga(previa.carregamentoItens)!==assinaturaCarga(previa.itens);
  async function registrarCarga(){if(!previa||!pedido||confirmado||!linhasCarga.length||totalChecado!==linhasCarga.length||vencida(pedido))return;if(!window.confirm('Confirma que os lotes e quantidades foram verificados fisicamente?'))return;await executar(async()=>{await operacaoApi.confirmarCarregamento(previa,linhasCarga.map(l=>({itemId:l.itemId,loteId:l.loteId,quantidade:l.quantidade})));setPedido(undefined);setPrevia(undefined);setChecados({});setRev(x=>x+1);setOk('Carregamento registrado. Reabra o pedido para autorizar a saída.')})}
  async function registrarRecebimento(){if(!previa||!pedido||!gestor||!confirmado||expedido||previa.pagamento!=='AVISTA')return;await executar(async()=>{await operacaoApi.prepararRecebimento(previa);setPrevia(await operacaoApi.previaExpedicao(pedido.id));setOk('Título disponível em Financeiro / Contas a receber. Registre o pagamento real antes da saída.')})}
  async function liberarSaida(){if(!previa||!pedido||!gestor||!confirmado||expedido||!pagamentoLiberado||divergencia||vencida(pedido))return;if(!window.confirm('Autorizar saída definitiva? Esta ação baixa o estoque e registra a expedição.'))return;await executar(async()=>{await operacaoApi.expedir(previa);setPedido(undefined);setPrevia(undefined);setChecados({});setFiltro('EXPEDIDO');setPagina(1);setRev(x=>x+1);setOk('Pedido expedido. Estoque e financeiro atualizados. Consulte o romaneio definitivo.')})}
- async function imprimirPrevia(){if(!previa||!pedido||vencida(pedido))return;await executar(async()=>{const atual=await operacaoApi.previaExpedicao(pedido.id);if(atual.revisao!==previa.revisao||JSON.stringify(atual.carregamentoItens??atual.itens)!==JSON.stringify(previa.carregamentoItens??previa.itens)||atual.natureza!==previa.natureza){setPrevia(undefined);setChecados({});throw new Error('Sugestão de carregamento alterada. Consulte novamente.')}if(romaneio.current)await imprimirDocumento('pedidoAtacado',romaneio.current)})}
+ async function imprimirPrevia(){if(!previa||!pedido||vencida(pedido))return;await executar(async()=>{const atual=await operacaoApi.previaExpedicao(pedido.id);if(atual.revisao!==previa.revisao||assinaturaCarga(atual.carregamentoItens??atual.itens)!==assinaturaCarga(previa.carregamentoItens??previa.itens)||atual.natureza!==previa.natureza){setPrevia(undefined);setChecados({});throw new Error('Sugestão de carregamento alterada. Consulte novamente.')}if(romaneio.current)await imprimirDocumento('pedidoAtacado',romaneio.current)})}
  async function ler(){if(!pedido||!editar||!codigo.trim())return;const valor=codigo.trim();await executar(async()=>{const p=await bebfy.produtos.codigoBarras(valor);if(!p)throw new Error('Código não localizado no catálogo ativo.');const candidatos=pedido.itens.filter(i=>i.produtoId===p.id);if(candidatos.length!==1)throw new Error(candidatos.length?'Produto em mais de uma linha: confira manualmente.':'Produto não pertence a este pedido.');const i=candidatos[0],fator=p.embalagemEncontrada?.fatorConversao??1,atual=Number(qtd[i.id]),max=conferencia?i.separadas:i.unidades;if(!Number.isSafeInteger(fator)||fator<=0||!Number.isSafeInteger(atual)||atual<0||atual+fator>max)throw new Error('Leitura excede a quantidade prevista ou possui conversão inválida.');setQtd(x=>({...x,[i.id]:String(atual+fator)}));setCodigo('')});scan.current?.focus()}
  if(!permitido)return <Notice message="Operação de atacado indisponível para seu perfil ou módulos ativos." />;
  const linhas=dados?.itens.filter(p=>filtro==='TODOS'||p.faseOperacional===filtro)??[];
