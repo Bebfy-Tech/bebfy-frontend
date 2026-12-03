@@ -17,7 +17,7 @@ export function DevolucoesAtacadoPage(){
  const permitido=(['PROPRIETARIO','ADMINISTRADOR','GERENTE','ESTOQUISTA'].includes(user?.cargo??''))&&!!modules.PEDIDOS_ATACADO&&!!modules.MULTI_DEPOSITOS;
  const [dados,setDados]=useState<Pagina<ParadaResumo>>(),[pagina,setPagina]=useState(1),[busca,setBusca]=useState(''),[q,setQ]=useState(''),[versao,setVersao]=useState(0),[loading,setLoading]=useState(false);
  const [ficha,setFicha]=useState<ParadaDetalhe>(),[nova,setNova]=useState(false),[cancelar,setCancelar]=useState<RegistroDevolucao>(),[motivo,setMotivo]=useState<Motivo>('OUTRO'),[obs,setObs]=useState(''),[quantidades,setQuantidades]=useState<Record<string,string>>({}),[erro,setErro]=useState(''),[ok,setOk]=useState(''),[busy,setBusy]=useState(false);
- const lock=useRef(false),escopo=useRef(''),tentativa=useRef<{assinatura:string;chave:string}>();
+ const lock=useRef(false),escopo=useRef(''),tentativa=useRef<{assinatura:string;chave:string}|undefined>(undefined);
  const chave=String(empresa?.id??'')+':'+String(user?.id??'')+':'+permitido;
  escopo.current=chave;
  useEffect(()=>{setDados(undefined);setFicha(undefined);setNova(false);setCancelar(undefined);setQuantidades({});setErro('');setOk('');setPagina(1);tentativa.current=undefined},[chave]);
