@@ -43,6 +43,7 @@ jobs:
       VITE_MULTI_DEPOSITOS_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       BEBFY_COMERCIAL_ATACADO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       BEBFY_PEDIDOS_ATACADO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
+      BEBFY_COMODATO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       BEBFY_CREDITO_B2B_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       VITE_COMERCIAL_ATACADO_ENABLED: ${{ github.ref_name == 'refactor/atacado-frontend' && 'true' || 'false' }}
       VITE_API_URL: http://localhost:3000

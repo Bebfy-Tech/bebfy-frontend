@@ -43,8 +43,9 @@ const cargaItem:Item={to:'/cargas-atacado',label:'Cargas e rotas',icon:Truck,man
 const acertoAtacadoItem:Item={to:'/acertos-atacado',label:'Acerto de cargas',icon:ClipboardList,manager:true};
 const devolucaoAtacadoItem:Item={to:'/devolucoes-atacado',label:'Devoluções e retornos',icon:Package};
 const entregaAtacadoItem:Item={to:'/entregas-atacado',label:'Entregas de atacado',icon:Truck};
-const groups=[{label:'Operação',items:[...primary.slice(0,5),operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem]},{label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{label:'Clientes',items:[...primary.slice(8,11),comercialItem]},{label:'Gestão',items:primary.slice(11)}];
-const allItems=[...primary,comercialItem,operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
+const comodatoItem:Item={to:'/comodatos',label:'Comodatos',icon:Package,manager:true};
+const groups=[{label:'Operação',items:[...primary.slice(0,5),operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem]},{label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{label:'Clientes',items:[...primary.slice(8,11),comercialItem,comodatoItem]},{label:'Gestão',items:primary.slice(11)}];
+const allItems=[...primary,comercialItem,comodatoItem,operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
 const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const roleLabels:Record<string,string>={PROPRIETARIO:'Proprietário',ADMINISTRADOR:'Administrador',GERENTE:'Gerente',OPERADOR_CAIXA:'Operador de caixa',FUNCIONARIO:'Funcionário',ESTOQUISTA:'Estoquista',ENTREGADOR:'Entregador'};
 export function AppShell(){
