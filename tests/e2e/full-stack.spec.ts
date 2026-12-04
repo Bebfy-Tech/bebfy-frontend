@@ -245,7 +245,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     const post=async(path:string,data:unknown)=>{const r=await request.post(API+path,{headers,data});expect(r.status(),await r.text()).toBe(201);return r.json()};
     const patch=async(path:string,data:unknown)=>{const r=await request.patch(API+path,{headers,data});expect(r.status(),await r.text()).toBe(200);return r.json()};
     const modulos=(await get('/auth/modulos')).modulos;
-    const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B'];
+    const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B','VASILHAMES_RETORNAVEIS'];
     for(const modulo of habilitar){const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:true}});expect(r.status(),await r.text()).toBe(200)}
     let jornadaConcluida=false;
     try{
@@ -713,6 +713,68 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       await a.keyboard.press('Escape');
       await a.getByLabel('Situação do acerto',{exact:true}).selectOption('CONCLUIDO');
       await expect(linhaAcerto).toContainText('Concluído');
+      // Stage 46: actual returnable balance and manual follow-up, without changing finance.
+      const vr='/produtos/vasilhames',tipoRetornavel=await post(vr+'/tipos',{nome:'Garrafa QA Browser'});
+      const emprestimo={clienteId:cliente.id,tipoVasilhameId:tipoRetornavel.id,tipo:'EMPRESTIMO_SAIDA',quantidade:4,observacao:'Empréstimo QA Browser',chaveOperacao:crypto.randomUUID()};
+      await post(vr+'/movimentacao',emprestimo);
+      await a.goto('/'+SLUG+'/vasilhames');
+      await expect(a.getByRole('heading',{name:'Vasilhames e Retornáveis',exact:true})).toBeVisible();
+      await a.getByRole('button',{name:'Gestão avançada',exact:true}).click();
+      await a.getByLabel('Pesquisar retornáveis',{exact:true}).fill(cliente.nome);
+      await a.getByRole('button',{name:'Pesquisar',exact:true}).click();
+      await a.getByLabel('Filtrar tipo de vasilhame',{exact:true}).selectOption(String(tipoRetornavel.id));
+      const linhaPosse=a.getByRole('row').filter({hasText:cliente.nome});
+      await expect(linhaPosse).toBeVisible();
+      await expect(linhaPosse.getByRole('cell').nth(1)).toHaveText('4');
+      await testInfo.attach('retornaveis-gerencial-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      await linhaPosse.getByRole('button',{name:'Detalhar posse',exact:true}).click();
+      const posseDlg=a.getByRole('dialog');
+      await expect(posseDlg.getByRole('heading',{name:'Posição detalhada de retornáveis',exact:true})).toBeVisible();
+      await expect(posseDlg.getByRole('button',{name:'Imprimir posição',exact:true})).toBeEnabled();
+      await posseDlg.getByRole('button',{name:'Iniciar acompanhamento',exact:true}).click();
+      await expect(posseDlg.getByRole('button',{name:'Salvar acompanhamento',exact:true})).toBeDisabled();
+      await posseDlg.getByLabel('Tipo a acompanhar',{exact:true}).selectOption(String(tipoRetornavel.id));
+      await posseDlg.getByLabel('Prazo de devolução',{exact:true}).fill('2099-12-01');
+      await posseDlg.getByLabel('Observação inicial',{exact:true}).fill('Combinar retirada QA Browser');
+      await posseDlg.getByRole('button',{name:'Salvar acompanhamento',exact:true}).click();
+      await expect(posseDlg.getByRole('heading',{name:'Histórico de acompanhamento',exact:true})).toBeVisible();
+      const acompanhamento=(await get(vr+'/acompanhamentos?clienteId='+cliente.id)).itens.find((x:any)=>x.tipoVasilhameId===tipoRetornavel.id);
+      expect(acompanhamento.quantidadeInicial).toBe(4);
+      const acUrl=vr+'/acompanhamentos/'+acompanhamento.id;
+      await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Contato telefônico QA Browser');
+      await posseDlg.getByLabel('Canal de contato',{exact:true}).selectOption('TELEFONE');
+      await posseDlg.getByRole('button',{name:'Registrar evento',exact:true}).click();
+      await expect(posseDlg.getByText('Contato telefônico QA Browser',{exact:true})).toBeVisible();
+      await posseDlg.getByLabel('Tipo de registro',{exact:true}).selectOption('REAGENDAMENTO');
+      await posseDlg.getByLabel('Novo prazo',{exact:true}).fill('2099-12-15');
+      await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Novo prazo combinado QA Browser');
+      await posseDlg.getByRole('button',{name:'Registrar evento',exact:true}).click();
+      await expect(posseDlg.getByText('Novo prazo combinado QA Browser',{exact:true})).toBeVisible();
+      await posseDlg.getByLabel('Tipo de registro',{exact:true}).selectOption('RESOLUCAO');
+      await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Conferência de retorno QA Browser');
+      await expect(posseDlg.getByRole('button',{name:'Registrar evento',exact:true})).toBeDisabled();
+      await a.setViewportSize({width:393,height:851});
+      await expect(posseDlg.getByRole('heading',{name:'Histórico de acompanhamento',exact:true})).toBeVisible();
+      await testInfo.attach('retornaveis-acompanhamento-mobile',{body:await a.screenshot(),contentType:'image/png'});
+      const larguraPosse=await a.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+      expect(larguraPosse.scroll).toBeLessThanOrEqual(larguraPosse.viewport+4);
+      // Use the existing stock movement endpoint; settling the follow-up must not change the ledger.
+      await post(vr+'/movimentacao',{...emprestimo,tipo:'DEVOLUCAO_ENTRADA',chaveOperacao:crypto.randomUUID()});
+      await posseDlg.getByRole('button',{name:'Atualizar saldo',exact:true}).click();
+      await expect(posseDlg.getByText('0 un. em posse',{exact:true})).toBeVisible();
+      await posseDlg.getByLabel('Tipo de registro',{exact:true}).selectOption('RESOLUCAO');
+      await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Retorno físico confirmado QA Browser');
+      a.once('dialog',d=>d.accept());
+      await posseDlg.getByRole('button',{name:'Registrar evento',exact:true}).click();
+      await expect(posseDlg.getByText('Retorno físico confirmado QA Browser',{exact:true})).toBeVisible();
+      const resolvido=await get(acUrl);
+      expect(resolvido.acompanhamento.status).toBe('RESOLVIDO');expect(resolvido.saldoAtual).toBe(0);expect(resolvido.historico.total).toBe(4);
+      await a.setViewportSize({width:1440,height:900});
+      await testInfo.attach('retornaveis-historico-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      await a.keyboard.press('Escape');
+      await a.getByRole('button',{name:'Acompanhamentos',exact:true}).click();
+      await a.getByLabel('Situação do acompanhamento',{exact:true}).selectOption('RESOLVIDO');
+      await expect(a.getByRole('row').filter({hasText:cliente.nome})).toContainText('Resolvido');
       jornadaConcluida=true;
     }finally{
       // The CI database is disposable. Preserve the original assertion if the journey failed with an active reservation.
