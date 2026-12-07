@@ -75,7 +75,8 @@ export const AppRoutes = () => (
             <Route element={<ModuleRoute modulo="ESTOQUE_LOTES" />}><Route path="lotes" element={<CadastroPage key="lotes" resource="lotes" />} /></Route>
             <Route element={<ModuleRoute modulo="COMPRAS_FORNECEDORES" />}><Route path="fornecedores" element={<FornecedoresPage />} /></Route>
             <Route element={<ModuleRoute modulo="TABELA_PRECO_VOLUME" />}><Route path="comercial" element={<ComercialPage />} /></Route>
-            <Route element={<ModuleRoute modulo="PEDIDOS_ATACADO" />}><Route path="operacao-atacado" element={<OperacaoAtacadoPage />} /><Route path="frota-atacado" element={<FrotaAtacadoPage />} /><Route path="cargas-atacado" element={<CargasAtacadoPage />} /><Route path="entregas-atacado" element={<EntregasAtacadoPage />} /><Route path="devolucoes-atacado" element={<DevolucoesAtacadoPage />} /><Route path="acertos-atacado" element={<AcertosAtacadoPage />} /></Route>
+            <Route element={<ModuleRoute modulo="PEDIDOS_ATACADO" />}><Route path="operacao-atacado" element={<OperacaoAtacadoPage />} /></Route>
+            <Route element={<ModuleRoute modulo="ROTAS_CAMINHOES" />}><Route path="frota-atacado" element={<FrotaAtacadoPage />} /><Route path="cargas-atacado" element={<CargasAtacadoPage />} /><Route path="entregas-atacado" element={<EntregasAtacadoPage />} /><Route path="devolucoes-atacado" element={<DevolucoesAtacadoPage />} /><Route path="acertos-atacado" element={<AcertosAtacadoPage />} /></Route>
             <Route element={<ModuleRoute modulo="COMODATO_EQUIPAMENTOS" />}><Route path="comodatos" element={<ComodatosPage />} /></Route>
             <Route path="clientes" element={<ClientesPage />} />
             <Route path="funcionarios" element={<FuncionariosPage />} />

@@ -245,8 +245,16 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     const post=async(path:string,data:unknown)=>{const r=await request.post(API+path,{headers,data});expect(r.status(),await r.text()).toBe(201);return r.json()};
     const patch=async(path:string,data:unknown)=>{const r=await request.patch(API+path,{headers,data});expect(r.status(),await r.text()).toBe(200);return r.json()};
     const modulos=(await get('/auth/modulos')).modulos;
-    const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B','VASILHAMES_RETORNAVEIS','COMODATO_EQUIPAMENTOS'];
+    const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B','VASILHAMES_RETORNAVEIS','COMODATO_EQUIPAMENTOS','ROTAS_CAMINHOES'];
     for(const modulo of habilitar){const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:true}});expect(r.status(),await r.text()).toBe(200)}
+    // The server and UI must deny logistics when only the orders module is active.
+    const bloquearRotas=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo:'ROTAS_CAMINHOES',ativo:false}});
+    expect(bloquearRotas.status(),await bloquearRotas.text()).toBe(200);
+    expect((await request.get(API+'/atacado/frota/veiculos',{headers})).status()).toBe(403);
+    await a.goto('/'+SLUG+'/dashboard');
+    await expect(a.getByRole('link',{name:'Veículos e motoristas',exact:true})).toHaveCount(0);
+    const liberarRotas=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo:'ROTAS_CAMINHOES',ativo:true}});
+    expect(liberarRotas.status(),await liberarRotas.text()).toBe(200);
     let jornadaConcluida=false;
     try{
       const ativos=(await get('/auth/modulos')).modulos;

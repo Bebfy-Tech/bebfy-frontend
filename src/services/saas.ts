@@ -257,7 +257,7 @@ export const MODULOS_PREVISTOS_POR_PLANO: Record<TipoPlanoSaas,NomeModulo[]> = {
 export const PLANOS_PADRAO = Object.fromEntries(Object.entries(MODULOS_PREVISTOS_POR_PLANO).map(([tipo,modulos])=>[tipo,modulos.filter(m=>DISPONIVEIS.some(d=>d.key===m))])) as Record<TipoPlanoSaas,NomeModulo[]>;
 export const DEPENDENCIAS_MODULOS: Partial<Record<NomeModulo,readonly NomeModulo[]>> = {
  PEDIDOS_ATACADO:['ESTOQUE_LOTES','TABELA_PRECO_VOLUME'],
- ROTAS_CAMINHOES:['PEDIDOS_ATACADO'],
+ ROTAS_CAMINHOES:['PEDIDOS_ATACADO','MULTI_DEPOSITOS'],
  MULTI_DEPOSITOS:['ESTOQUE_LOTES'],
  PORTAL_B2B:['PEDIDOS_ATACADO'],
  VENDEDORES_EXTERNOS:['PEDIDOS_ATACADO'],
