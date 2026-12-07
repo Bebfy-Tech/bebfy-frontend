@@ -217,6 +217,7 @@ export const saasApi = {
   cobrancas: (id:number) => saasClient.get<SaasCobranca[]>('/saas/admin/empresas/'+id+'/cobrancas').then(r=>r.data),
   criarCobranca: (id:number,dados:CriarSaasCobranca) => saasClient.post<SaasCobranca>('/saas/admin/empresas/'+id+'/cobrancas',dados).then(r=>r.data),
   marcarPagamento: (id:number,cobrancaId:string,pago:boolean) => saasClient.patch<SaasCobranca>('/saas/admin/empresas/'+id+'/cobrancas/'+cobrancaId+'/pagamento',{pago}).then(r=>r.data),
+  catalogoModulos: () => saasClient.get<CatalogoModulos>('/saas/admin/modulos/catalogo').then(r=>r.data),
   visaoModulos: () => saasClient.get<SaasModuloEmpresaVisao[]>('/saas/admin/modulos/visao').then(r=>r.data),
   restaurarModulo: (id:number,modulo:NomeModulo) => saasClient.delete<{modulo:NomeModulo;ativo:boolean}>(`/saas/admin/empresas/${id}/modulos/${modulo}`).then(r=>r.data),
   descricoesModulos: () => saasClient.get<SaasModuloDescricao[]>('/saas/admin/modulos').then(r=>r.data),
@@ -244,6 +245,7 @@ export const saasApi = {
 };
 
 /** Commercial presets mirror the backend; unfinished modules cannot be sold. */
+export type CatalogoModulos = {disponiveis:NomeModulo[];pendentes:NomeModulo[];planosPadrao:Record<TipoPlanoSaas,NomeModulo[]>};
 export const PENDENTES: NomeModulo[] = ['PEDIDOS_ATACADO',...(import.meta.env.VITE_COMERCIAL_ATACADO_ENABLED==='true'?[]:['TABELA_PRECO_VOLUME' as NomeModulo]),'ROTAS_CAMINHOES','CREDITO_B2B',...(import.meta.env.VITE_MULTI_DEPOSITOS_ENABLED==='true'?[]:['MULTI_DEPOSITOS' as NomeModulo]),'PORTAL_B2B','COMODATO_EQUIPAMENTOS','VENDEDORES_EXTERNOS','OPERACAO_OFFLINE'];
 export const DISPONIVEIS = MODULOS.filter(m=>!PENDENTES.includes(m.key));
 export const MODULOS_LEGADOS: NomeModulo[] = ['CAIXA_PDV','FIADOS','VASILHAMES_RETORNAVEIS','ENTREGAS_DELIVERY','ESTOQUE_LOTES','COMPRAS_FORNECEDORES','RELATORIOS_AVANCADOS'];
@@ -263,10 +265,10 @@ export const DEPENDENCIAS_MODULOS: Partial<Record<NomeModulo,readonly NomeModulo
  VENDEDORES_EXTERNOS:['PEDIDOS_ATACADO'],
  OPERACAO_OFFLINE:['CAIXA_PDV'],
 };
-export function moduloLiberado(empresa:EmpresaSaas,modulo:NomeModulo):boolean {
+export function moduloLiberado(empresa:EmpresaSaas,modulo:NomeModulo,disponiveis:readonly NomeModulo[]=DISPONIVEIS.map(d=>d.key)):boolean {
  const contratados=empresa.planoId==null?MODULOS_LEGADOS:empresa.plano?.modulosPadrao??[];
  const permitido=(key:NomeModulo,caminho:ReadonlySet<NomeModulo>):boolean=>{
-  if(caminho.has(key)||!DISPONIVEIS.some(d=>d.key===key))return false;
+  if(caminho.has(key)||!disponiveis.includes(key))return false;
   const ativo=empresa.modulosAtivos.find(m=>m.modulo===key)?.ativo??contratados.includes(key);
   return ativo&&(DEPENDENCIAS_MODULOS[key]??[]).every(dep=>permitido(dep,new Set([...caminho,key])));
  };

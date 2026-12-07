@@ -244,6 +244,13 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     const get=async(path:string)=>{const r=await request.get(API+path,{headers});expect(r.status(),await r.text()).toBe(200);return r.json()};
     const post=async(path:string,data:unknown)=>{const r=await request.post(API+path,{headers,data});expect(r.status(),await r.text()).toBe(201);return r.json()};
     const patch=async(path:string,data:unknown)=>{const r=await request.patch(API+path,{headers,data});expect(r.status(),await r.text()).toBe(200);return r.json()};
+    const catalogoResponse=await request.get(API+'/saas/admin/modulos/catalogo',{headers:adminHeaders});
+    expect(catalogoResponse.status()).toBe(200);
+    const catalogo=await catalogoResponse.json();
+    expect(catalogo.disponiveis).toContain('ROTAS_CAMINHOES');
+    expect(catalogo.pendentes).toContain('PORTAL_B2B');
+    expect(new Set([...catalogo.disponiveis,...catalogo.pendentes]).size).toBe(16);
+    expect((await request.get(API+'/saas/admin/modulos/catalogo')).status()).toBe(401);
     const modulos=(await get('/auth/modulos')).modulos;
     const habilitar=['TABELA_PRECO_VOLUME','MULTI_DEPOSITOS','PEDIDOS_ATACADO','CREDITO_B2B','VASILHAMES_RETORNAVEIS','COMODATO_EQUIPAMENTOS','ROTAS_CAMINHOES'];
     for(const modulo of habilitar){const r=await request.patch(moduleToggle,{headers:adminHeaders,data:{modulo,ativo:true}});expect(r.status(),await r.text()).toBe(200)}

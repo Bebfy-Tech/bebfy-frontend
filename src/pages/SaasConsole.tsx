@@ -22,9 +22,9 @@ import { SaasAuditoria } from './SaasAuditoria';
 import { SaasProfile } from './SaasProfile';
 import './saas-premium.css';
 import { BebfyBrand } from '../components/BebfyBrand';
-import { MODULOS, saasApi, PENDENTES, DISPONIVEIS, PLANOS_PADRAO, moduloLiberado } from '../services/saas';
+import { MODULOS, saasApi, moduloLiberado } from '../services/saas';
 import { saasLoginPath } from '../services/tenantUrls';
-import type { CriarEmpresaSaas, EmpresaSaas, PlanoSaas, PlanoEntrada, StatusEmpresa, SaasModuloDescricao, SaasCobranca } from '../services/saas';
+import type { CriarEmpresaSaas, EmpresaSaas, PlanoSaas, PlanoEntrada, StatusEmpresa, SaasModuloDescricao, SaasCobranca, CatalogoModulos } from '../services/saas';
 
 type Section = 'catalogo' | 'termos' | 'avisos' | 'visao' | 'empresas' | 'financeiro' | 'suporte' | 'monitoramento' | 'auditoria' | 'planos' | 'modulos' | 'funcionarios';
 
@@ -97,6 +97,10 @@ export function SaasConsole() {
   const [editPlan,setEditPlan] = useState<number | null>(null);
   const [planModal,setPlanModal] = useState(false);
   const [documentType,setDocumentType] = useState<'CPF'|'CNPJ'>('CNPJ');
+  const [catalogo,setCatalogo]=useState<CatalogoModulos|null>(null);
+  const DISPONIVEIS=MODULOS.filter(m=>catalogo?.disponiveis.includes(m.key));
+  const PENDENTES=MODULOS.filter(m=>!catalogo?.disponiveis.includes(m.key)).map(m=>m.key);
+  const PLANOS_PADRAO=catalogo?.planosPadrao??{VAREJO_BASICO:[],VAREJO_PRO:[],ATACADO_FULL:[],PERSONALIZADO:[]};
   const [modDescriptions,setModDescriptions] = useState<SaasModuloDescricao[]>([]);
   const [companyEdit,setCompanyEdit] = useState(false);
   const [cobrancas,setCobrancas] = useState<SaasCobranca[]>([]);
@@ -113,13 +117,14 @@ export function SaasConsole() {
   const [ok,setOk] = useState('');
 
   const refresh=useCallback(async()=>{
-    setLoading(true);setAlert('');
+    setLoading(true);setAlert('');setCatalogo(null);
     try {
       const [companies,allPlans]=await Promise.allSettled([saasApi.empresas(),saasApi.planos()]);
       setEmpresasDisponiveis(companies.status==='fulfilled');
       if(companies.status==='fulfilled')setEmpresas(companies.value);else setEmpresas([]);
       setPlanosDisponiveis(allPlans.status==='fulfilled');
       if(allPlans.status==='fulfilled')setPlanos(allPlans.value);else setPlanos([]);
+      try {setCatalogo(await saasApi.catalogoModulos());} catch {setCatalogo(null);}
       try {setModDescriptions(await saasApi.descricoesModulos());} catch { /* A role may have no MODULOS permission. */ }
       setForbidden(false); // Individual API permissions govern each section; a failed request is not proof of an invalid session.
     } catch (e) {
@@ -237,6 +242,7 @@ export function SaasConsole() {
     }catch(err){setAlert(errorMessage(err));}finally{setBusy(false);}
   }
   function openPlanEditor(plano?: PlanoSaas) {
+    if(!catalogo){setAlert('Catálogo de módulos indisponível. Atualize os dados antes de editar planos.');return;}
     if(busy||!(user?.cargo==='SUPER_ADMIN'||user?.permissoes.includes('PLANOS')))return;
     setEditPlan(plano?.id ?? null);
     setPlanData(plano ? {
@@ -247,6 +253,7 @@ export function SaasConsole() {
   }
   async function savePlan(e:React.FormEvent) {
     e.preventDefault();
+    if(!catalogo){setAlert('Catálogo de módulos indisponível. Atualize os dados.');return;}
     if(busy||!(user?.cargo==='SUPER_ADMIN'||user?.permissoes.includes('PLANOS')))return;
     const nome=planData.nome.trim();
     if(nome.length<2||!Number.isFinite(planData.precoMensal)||planData.precoMensal<=0||planData.precoMensal>99999999.99){setAlert('Informe um nome válido e uma mensalidade positiva de até R$ 99.999.999,99.');return;}
@@ -358,7 +365,7 @@ export function SaasConsole() {
             </div>
             <nav className="sc-tabs" aria-label="Ficha da distribuidora">{([{id:'resumo',label:'Resumo'},{id:'financeiro',label:'Financeiro'},{id:'modulos',label:'Módulos'},{id:'acessos',label:'Acessos'},{id:'historico',label:'Histórico'},{id:'identidade',label:'Identidade visual'}] as const).map(t=><button type="button" disabled={busy} key={t.id} aria-pressed={companyTab===t.id} onClick={()=>setCompanyTab(t.id)}>{t.label}</button>)}</nav>
             {companyTab==='resumo'&&<>
-            <div className="sc-detail-grid"><section className="sc-panel"><h3>Dados comerciais</h3><dl className="sc-dl"><dt>Razão social</dt><dd>{selected.razaoSocial||'Não informada'}</dd><dt>Documento</dt><dd>{selected.cnpj||'Não informado'}</dd><dt>Telefone</dt><dd>{selected.config?.telefone||'Não informado'}</dd><dt>Endereço</dt><dd>{selected.config?.endereco||'Não informado'}</dd><dt>Cadastro</dt><dd>{new Date(selected.criadoEm).toLocaleDateString('pt-BR')}</dd><dt>Responsável</dt><dd>{selected.funcionarios?.[0]?.nome||'Não localizado'}</dd></dl></section><section className="sc-panel"><h3>Assinatura e operação</h3><dl className="sc-dl"><dt>Plano</dt><dd>{selected.plano?.nome||'Sem plano'}</dd><dt>Mensalidade do plano</dt><dd>{selected.plano?money(Number(selected.plano.precoMensal)):'—'}</dd><dt>Clientes cadastrados</dt><dd>{selected._count.clientes??'—'}</dd><dt>Módulos ativos</dt><dd>{DISPONIVEIS.filter(m=>moduloLiberado(selected,m.key)).length} / {DISPONIVEIS.length}</dd><dt>Situação financeira</dt><dd>{selected.inadimplente?'Inadimplente':'Regular'}</dd><dt>Endereço de acesso</dt><dd><a className="text-emerald-300 break-all" href={'/'+encodeURIComponent(selected.subdominio||selected.slug)} target="_blank" rel="noopener noreferrer">bebfy.com.br/{selected.subdominio||selected.slug}</a></dd></dl></section></div>
+            <div className="sc-detail-grid"><section className="sc-panel"><h3>Dados comerciais</h3><dl className="sc-dl"><dt>Razão social</dt><dd>{selected.razaoSocial||'Não informada'}</dd><dt>Documento</dt><dd>{selected.cnpj||'Não informado'}</dd><dt>Telefone</dt><dd>{selected.config?.telefone||'Não informado'}</dd><dt>Endereço</dt><dd>{selected.config?.endereco||'Não informado'}</dd><dt>Cadastro</dt><dd>{new Date(selected.criadoEm).toLocaleDateString('pt-BR')}</dd><dt>Responsável</dt><dd>{selected.funcionarios?.[0]?.nome||'Não localizado'}</dd></dl></section><section className="sc-panel"><h3>Assinatura e operação</h3><dl className="sc-dl"><dt>Plano</dt><dd>{selected.plano?.nome||'Sem plano'}</dd><dt>Mensalidade do plano</dt><dd>{selected.plano?money(Number(selected.plano.precoMensal)):'—'}</dd><dt>Clientes cadastrados</dt><dd>{selected._count.clientes??'—'}</dd><dt>Módulos ativos</dt><dd>{DISPONIVEIS.filter(m=>moduloLiberado(selected,m.key,catalogo?.disponiveis??[])).length} / {DISPONIVEIS.length}</dd><dt>Situação financeira</dt><dd>{selected.inadimplente?'Inadimplente':'Regular'}</dd><dt>Endereço de acesso</dt><dd><a className="text-emerald-300 break-all" href={'/'+encodeURIComponent(selected.subdominio||selected.slug)} target="_blank" rel="noopener noreferrer">bebfy.com.br/{selected.subdominio||selected.slug}</a></dd></dl></section></div>
             <div className="sc-actions"><a className="sd-secondary" href={'https://bebfy.com.br/'+encodeURIComponent(selected.subdominio||selected.slug)} target="_blank" rel="noopener noreferrer">Abrir login do cliente</a><button type="button" className="sd-secondary" disabled={busy} onClick={()=>{void navigator.clipboard.writeText('https://bebfy.com.br/'+(selected.subdominio||selected.slug)).then(()=>setOk('Link copiado.')).catch(()=>setAlert('Não foi possível copiar. Utilize o link de acesso.'));}}>Copiar link</button><button className="sd-secondary" disabled={busy} onClick={()=>setCompanyTab('financeiro')}>Controle financeiro</button>{(user?.cargo==='SUPER_ADMIN'||user?.permissoes.includes('SUPORTE'))&&<button className="sd-secondary" disabled={busy} onClick={()=>{setSupportCompanyId(selected.id);setSection('suporte');setSelected(null);}}>Ordens de serviço e suporte</button>}<button className="sd-secondary" disabled={busy} onClick={openCompanyEditor}>Editar dados e responsável</button></div>
             <div className="grid gap-5 xl:grid-cols-2">
               <section className={`${card} p-6`}><h3 className="mb-1 font-extrabold">Situação da conta</h3><p className="mb-6 text-xs text-slate-500">Atualiza imediatamente o estado da distribuidora.</p><label className={label}>Status atual</label><select value={selected.status} onChange={e=>{const status=e.target.value as StatusEmpresa;if(status==='SUSPENSA'||status==='CANCELADA'){if(!window.confirm('A empresa perderá acesso ao sistema. Confirmar alteração?'))return;}let motivo:string|undefined;if(status==='CANCELADA'){const texto=window.prompt('Informe o motivo do cancelamento (8 a 500 caracteres):');if(texto===null)return;motivo=texto.trim();if(motivo.length<8||motivo.length>500){setAlert('Informe um motivo de 8 a 500 caracteres.');return;}}void updateCompany(()=>saasApi.alterarStatus(selected.id,status,motivo),'Status atualizado com sucesso.');}} disabled={busy} className={input}>{(Object.keys(statusText) as StatusEmpresa[]).map(st=><option key={st} value={st}>{statusText[st]}</option>)}</select><p className="mt-4 text-xs text-amber-300">Suspender ou cancelar bloqueia o acesso dos usuários desta empresa.</p>{selected.status==='EM_TESTE'&&<SaasTeste key={selected.id} empresa={selected} busy={busy} onSave={(dias,motivo)=>updateCompany(()=>saasApi.prorrogarTeste(selected.id,dias,motivo),'Prazo de teste atualizado.')}/>}</section>
@@ -402,9 +409,10 @@ export function SaasConsole() {
               </div>
             </section>
             </>}
-            {companyTab==='modulos'&&<section className={`${card} p-6`}><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-extrabold">Módulos disponíveis</h3><p className="mt-1 text-xs text-slate-500">Ative ou desative as funcionalidades atribuídas a esta empresa.</p></div><span className="rounded-full bg-emerald-400/10 px-3 py-2 text-xs font-bold text-emerald-300">{DISPONIVEIS.filter(m=>moduloLiberado(selected,m.key)).length} disponíveis</span></div>
+            {companyTab==='modulos'&&!catalogo&&<p role="alert">Catálogo de módulos indisponível. Atualize os dados.</p>}
+            {companyTab==='modulos'&&catalogo&&<section className={`${card} p-6`}><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-extrabold">Módulos disponíveis</h3><p className="mt-1 text-xs text-slate-500">Ative ou desative as funcionalidades atribuídas a esta empresa.</p></div><span className="rounded-full bg-emerald-400/10 px-3 py-2 text-xs font-bold text-emerald-300">{DISPONIVEIS.filter(m=>moduloLiberado(selected,m.key,catalogo?.disponiveis??[])).length} disponíveis</span></div>
               <div className="grid gap-3 md:grid-cols-2">{MODULOS.map(m=>{const configuracao=selected.modulosAtivos.find(x=>x.modulo===m.key);
-                const enabled=moduloLiberado(selected,m.key);return <div key={m.key} className="flex items-center justify-between gap-3 rounded-xl border border-white/[.08] bg-[#101829] p-4"><div className="min-w-0"><strong className="text-sm">{m.nome}</strong><p className="mt-1 text-xs text-slate-500">{m.descricao}</p><p className="mt-1 text-[10px] text-slate-400">{PENDENTES.includes(m.key)?'Em desenvolvimento':configuracao?'Exceção manual':selected.planoId?'Conforme plano':'Empresa sem plano (legado)'}</p></div><button type="button" role="switch" aria-checked={enabled} aria-label={`${enabled?'Desativar':'Ativar'} ${m.nome}`} disabled={busy||PENDENTES.includes(m.key)||!(user?.cargo==='SUPER_ADMIN'||user?.permissoes.includes('MODULOS'))} onClick={()=>void updateCompany(()=>saasApi.alternarModulo(selected.id,m.key,!enabled),`Módulo ${m.nome} atualizado.`)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${enabled?'bg-emerald-400':'bg-slate-600'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled?'left-6':'left-1'}`}/></button></div>})}</div>
+                const enabled=moduloLiberado(selected,m.key,catalogo?.disponiveis??[]);return <div key={m.key} className="flex items-center justify-between gap-3 rounded-xl border border-white/[.08] bg-[#101829] p-4"><div className="min-w-0"><strong className="text-sm">{m.nome}</strong><p className="mt-1 text-xs text-slate-500">{m.descricao}</p><p className="mt-1 text-[10px] text-slate-400">{PENDENTES.includes(m.key)?'Em desenvolvimento':configuracao?'Exceção manual':selected.planoId?'Conforme plano':'Empresa sem plano (legado)'}</p></div><button type="button" role="switch" aria-checked={enabled} aria-label={`${enabled?'Desativar':'Ativar'} ${m.nome}`} disabled={busy||PENDENTES.includes(m.key)||!(user?.cargo==='SUPER_ADMIN'||user?.permissoes.includes('MODULOS'))} onClick={()=>void updateCompany(()=>saasApi.alternarModulo(selected.id,m.key,!enabled),`Módulo ${m.nome} atualizado.`)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-40 ${enabled?'bg-emerald-400':'bg-slate-600'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled?'left-6':'left-1'}`}/></button></div>})}</div>
               <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-amber-200/80"><CircleAlert size={16} className="shrink-0"/> O plano define os módulos disponíveis. As exceções manuais têm prioridade e são redefinidas na troca de plano. Recursos em desenvolvimento não podem ser ativados.</p>
             </section>}
             {companyTab==='acessos'&&<section className="sc-panel"><h3>Responsável e credenciais</h3>{selected.funcionarios?.[0]?<><dl className="sc-dl"><dt>Proprietário</dt><dd>{selected.funcionarios[0].nome}</dd><dt>Código de acesso</dt><dd>{selected.funcionarios[0].codigo??'—'}</dd><dt>E-mail</dt><dd>{selected.funcionarios[0].usuario?.email||'Não cadastrado'}</dd><dt>Conta do usuário</dt><dd>{selected.funcionarios[0].usuario?.ativo?'Ativa':'Inativa ou não cadastrada'}</dd><dt>Situação da empresa</dt><dd>{statusText[selected.status]}</dd></dl><button className="sd-primary" disabled={busy} onClick={openCompanyEditor}>Editar responsável / senha temporária</button><p className="sd-muted">Não é possível visualizar a senha atual. A redefinição encerra a sessão anterior. O gerenciamento dos demais funcionários continua no painel da distribuidora.</p></>:<p className="sd-empty">Proprietário não localizado.</p>}</section>}
@@ -412,9 +420,9 @@ export function SaasConsole() {
             {companyTab==='identidade'&&<IdentidadeVisualEmpresa key={selected.id} empresaId={selected.id} nome={selected.nomeFantasia} disabled={busy}/>}
           </div>}
 
-          {section==='planos'&&<SaasPlans planos={planos} available={planosDisponiveis} busy={busy} descriptions={modDescriptions} onCreate={()=>openPlanEditor()} onEdit={openPlanEditor} onRefresh={()=>void refresh()}/>}
+          {section==='planos'&&<SaasPlans catalogo={catalogo} planos={planos} available={planosDisponiveis} busy={busy} descriptions={modDescriptions} onCreate={()=>openPlanEditor()} onEdit={openPlanEditor} onRefresh={()=>void refresh()}/>}
 
-          {section==='modulos'&&<SaasModules descriptions={modDescriptions} onDescriptions={setModDescriptions}/>}
+          {section==='modulos'&&<SaasModules catalogo={catalogo} descriptions={modDescriptions} onDescriptions={setModDescriptions}/>}
 
         </>}
       </div>

@@ -1,9 +1,11 @@
 import {useEffect,useState} from 'react';
 import {Boxes,Check,Settings2,Search,RefreshCcw,ArrowRight,RotateCcw,LockKeyhole} from 'lucide-react';
-import {MODULOS,DISPONIVEIS,PENDENTES,saasApi} from '../services/saas';
-import type {NomeModulo,SaasModuloDescricao,SaasModuloEmpresaVisao} from '../services/saas';
+import {MODULOS,saasApi} from '../services/saas';
+import type {NomeModulo,SaasModuloDescricao,SaasModuloEmpresaVisao,CatalogoModulos} from '../services/saas';
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-export function SaasModules({descriptions,onDescriptions}:{descriptions:SaasModuloDescricao[];onDescriptions:(v:SaasModuloDescricao[])=>void}){
+export function SaasModules({catalogo,descriptions,onDescriptions}:{catalogo:CatalogoModulos|null;descriptions:SaasModuloDescricao[];onDescriptions:(v:SaasModuloDescricao[])=>void}){
+ const DISPONIVEIS=MODULOS.filter(m=>catalogo?.disponiveis.includes(m.key));
+ const PENDENTES=MODULOS.filter(m=>!catalogo?.disponiveis.includes(m.key)).map(m=>m.key);
  const [rows,setRows]=useState<SaasModuloEmpresaVisao[]|null>(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false);
  const [query,setQuery]=useState(''),[filter,setFilter]=useState('DISPONIVEIS'),[selected,setSelected]=useState<NomeModulo|null>(null),[name,setName]=useState(''),[description,setDescription]=useState(''),[companyQuery,setCompanyQuery]=useState(''),[access,setAccess]=useState('TODOS'),[page,setPage]=useState(1);
  useEffect(()=>{let live=true;setRows(null);setError('');void saasApi.visaoModulos().then(r=>{if(live)setRows(r)}).catch(()=>{if(live)setError('Não foi possível consultar as atribuições. Atualize os dados.');});return()=>{live=false}},[revision]);
@@ -13,7 +15,7 @@ export function SaasModules({descriptions,onDescriptions}:{descriptions:SaasModu
  const open=(key:NomeModulo)=>{const m=MODULOS.find(x=>x.key===key)!;const d=descriptions.find(x=>x.modulo===key);setName(d?.nome||m.nome);setDescription(d?.descricao||m.descricao);setCompanyQuery('');setAccess('TODOS');setPage(1);setSelected(key);setMessage('');setError('');};
  const fail=(e:unknown)=>{const m=(e as {response?:{data?:{message?:string|string[]}}})?.response?.data?.message;return Array.isArray(m)?m.join(' · '):m||'Não foi possível concluir a operação.';};
  async function mutate(r:SaasModuloEmpresaVisao,restore:boolean){
-  if(!selected||busy)return;const key=selected;
+  if(!catalogo||!selected||busy)return;const key=selected;
   if(!restore&&PENDENTES.includes(key))return;
   if(!window.confirm(restore?'Restaurar a regra do plano para '+r.nomeFantasia+'?':(r.efetivos[key]?'Bloquear':'Liberar')+' o módulo para '+r.nomeFantasia+'? A alteração afeta o acesso do cliente.'))return;
   setBusy(true);setError('');setMessage('');
@@ -24,6 +26,7 @@ export function SaasModules({descriptions,onDescriptions}:{descriptions:SaasModu
  const companies=selected?(rows||[]).filter(r=>norm(r.nomeFantasia+' '+r.slug+' '+r.id).includes(norm(companyQuery))&&(access==='TODOS'||(access==='MANUAL'?r.modulosAtivos.some(m=>m.modulo===selected):access==='LIBERADO'?r.efetivos[selected]:!r.efetivos[selected]))):[];
  const maxPage=Math.max(1,Math.ceil(companies.length/10)),current=Math.min(page,maxPage);
  const module=MODULOS.find(m=>m.key===selected);
+ if(!catalogo)return <p role="alert">Catálogo de módulos indisponível. Atualize os dados no painel.</p>;
  return <div className="sc-page smod-page">
  <div className="sd-heading"><div><h2>Módulos da plataforma</h2><p>Catálogo comercial e controle de acesso por distribuidora.</p></div><button className="sd-secondary" disabled={busy} onClick={()=>setRevision(r=>r+1)}><RefreshCcw size={16}/> Atualizar</button></div>
  <div className="sd-kpis">{[{l:'Módulos disponíveis',v:DISPONIVEIS.length},{l:'Em desenvolvimento',v:PENDENTES.length},{l:'Empresas cadastradas',v:rows?.length??'—'},{l:'Exceções manuais',v:rows?.reduce((s,r)=>s+r.modulosAtivos.length,0)??'—'}].map(k=><div key={k.l} className="sd-panel sd-kpi"><span className="sd-icon"><Boxes size={21}/></span><div><small>{k.l}</small><strong>{k.v}</strong></div></div>)}</div>
