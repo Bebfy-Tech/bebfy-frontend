@@ -1,4 +1,5 @@
-import {api} from './api';
+import {api,getTenantSlug} from './api';
+import {marcaImpressaoAtual,aplicarMarcaDocumento} from './marca-impressao';
 import {mensagemErro} from '../components/ui';
 export const documentos={venda:'Comprovante de venda não fiscal',fiado:'Comprovante de fiado',extrato:'Extrato de fiados',financeiro:'Comprovante financeiro',vasilhames:'Extrato de vasilhames',entrega:'Pedido de entrega',relatorio:'Relatórios gerenciais',dre:'DRE gerencial',caixa:'Fechamento de caixa',compra:'Pedido de compra',inventario:'Inventário',orcamentoAtacado:'Orçamento de atacado',pedidoAtacado:'Pedido de atacado'} as const;
 export type Documento=keyof typeof documentos;
@@ -30,17 +31,21 @@ export async function imprimirDocumento(tipo:Documento,source:string|HTMLElement
  try{
   const root=typeof source==='string'?document.querySelector<HTMLElement>(source):source;
   if(!root)throw new Error('Documento indisponível. Abra novamente antes de imprimir.');
+  const tenant=getTenantSlug();
+  const marca=marcaImpressaoAtual(tenant);
   const clone=root.cloneNode(true) as HTMLElement;
   const p=override??(await impressaoApi.consultar()).perfis[tipo];
   if(!p)throw new Error('Perfil de impressão indisponível.');
   const err=validarPerfil(p);if(err)throw new Error(err);
   clone.querySelectorAll('button,input,select,textarea,script,iframe,object,embed,[data-print-ignore]').forEach(n=>n.remove());
   for(const k of ['endereco','operador','rodape'] as const)if(!p[k])clone.querySelectorAll('[data-print-option="'+k+'"]').forEach(n=>n.remove());
+  if(tenant!==getTenantSlug())throw new Error('A distribuidora foi alterada. Abra o documento novamente.');
   const {w,h}=medidas(p),usable=w-p.esquerda-p.direita;
+  aplicarMarcaDocumento(clone,marca,p.rodape,usable);
   frame=document.createElement('iframe');frame.title='Impressão Bebfy';frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0';
   document.body.appendChild(frame);
   const doc=frame.contentDocument,win=frame.contentWindow;if(!doc||!win||!doc.body)throw new Error('O navegador não disponibilizou a área de impressão.');
-  doc.title='Bebfy — '+documentos[tipo];doc.documentElement.lang='pt-BR';
+  doc.title=(marca?.nome||'Bebfy')+' — '+documentos[tipo];doc.documentElement.lang='pt-BR';
   const style=doc.createElement('style');
   // Continuous roll height is chosen in the printer driver; CSS cannot guarantee auto-length rolls.
   style.textContent='@page{size:'+(h===null?'auto':w+'mm '+h+'mm')+';margin:'+p.superior+'mm '+p.direita+'mm '+p.inferior+'mm '+p.esquerda+'mm}'+
@@ -55,6 +60,7 @@ export async function imprimirDocumento(tipo:Documento,source:string|HTMLElement
   timer=window.setTimeout(cleanup,300000);
   await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
   await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{img.remove();})));
+  if(tenant!==getTenantSlug())throw new Error('A distribuidora foi alterada.');
   win.focus();win.print();
  }catch(e){cleanup();window.alert('Não foi possível preparar a impressão. '+(e instanceof Error?e.message:mensagemErro(e)));}
 }

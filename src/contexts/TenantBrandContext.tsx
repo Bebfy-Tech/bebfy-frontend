@@ -4,6 +4,7 @@ import axios from 'axios';
 import {aparenciaPadrao,contraste,imagemMarcaSrc,logoSrc,textoContraste} from '../services/identidade-visual';
 import type {IdentidadePublica,Aparencia,TipoAtivo} from '../services/identidade-visual';
 import {BebfyBrand} from '../components/BebfyBrand';
+import {registrarMarcaImpressao} from '../services/marca-impressao';
 import './tenant-brand.css';
 type Tema='dark'|'light';
 type Marca={active:boolean;empresaId?:number;nome:string;aparencia:Aparencia;theme:Tema;toggleTheme:()=>void;style?:CSSProperties;logo:(area:'login'|'sidebar'|'reduzido'|'impressao')=>string|null};
@@ -55,6 +56,7 @@ export function TenantBrandProvider({slug,children}:{slug:string;children:ReactN
   if(src&&link){link.rel='icon';link.href=src;if(!existing)document.head.appendChild(link);}
   return()=>{document.title=prev;if(src&&link){if(existing){if(old===null||old===undefined)link.removeAttribute('href');else link.setAttribute('href',old);}else link.remove();}};
  },[marca.active,marca.nome,data]);
+ useEffect(()=>{return registrarMarcaImpressao(slug,marca.active&&data?data:null);},[slug,data,marca.active]);
  return <Context.Provider value={marca}>{children}</Context.Provider>;
 }
 export const useTenantBrand=()=>useContext(Context);

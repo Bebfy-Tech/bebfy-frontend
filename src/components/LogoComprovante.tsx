@@ -7,7 +7,7 @@ const vazio:Logo={base64:null,exibir:false};
 const endpoint='/configuracoes/logo-comprovante';
 export function LogoComprovante({base64}:{base64?:string|null}){
  if(!base64||base64.length>87384||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))return null;
- return <img src={'data:image/jpeg;base64,'+base64} alt="Logotipo da distribuidora" style={{display:'block',margin:'0 auto 3mm',maxWidth:'100%',width:'32mm',maxHeight:'22mm',objectFit:'contain'}}/>;
+ return <img data-print-logo-legacy="true" src={'data:image/jpeg;base64,'+base64} alt="Logotipo da distribuidora" style={{display:'block',margin:'0 auto 3mm',maxWidth:'100%',width:'32mm',maxHeight:'22mm',objectFit:'contain'}}/>;
 }
 export function LogoComprovanteConfig({editavel,onLogo}:{editavel:boolean;onLogo:(base64:string|null)=>void}){
  const [dados,setDados]=useState<Logo>(vazio),[busy,setBusy]=useState(true),[erro,setErro]=useState(''),[ok,setOk]=useState(''),[rev,setRev]=useState(0),[ready,setReady]=useState(false);
