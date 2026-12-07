@@ -1,7 +1,7 @@
 import {saasClient} from './saasAuth';
 export type IdentidadeVisual={corPrincipal:string;corSecundaria:string;tema:'ESCURO'|'CLARO';logoBase64:string|null;usarLogoImpressao:boolean};
 export type IdentidadeAdmin=IdentidadeVisual&{empresaId:number;nomeFantasia:string;slug:string;revisao:number};
-export type IdentidadePublica=Omit<IdentidadeAdmin,'revisao'>;
+export type IdentidadePublica=Omit<IdentidadeAdmin,'revisao'>&{aparencia:Aparencia|null;ativos:AtivosMarca};
 export const identidadePadrao=():IdentidadeVisual=>({corPrincipal:'#32DCA0',corSecundaria:'#AAB7C3',tema:'ESCURO',logoBase64:null,usarLogoImpressao:false});
 export const logoSrc=(base64:string|null|undefined)=>base64&&base64.length<=87384&&/^[A-Za-z0-9+/]+={0,2}$/.test(base64)?'data:image/jpeg;base64,'+base64:null;
 const rgb=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);

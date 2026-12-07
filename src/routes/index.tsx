@@ -13,6 +13,7 @@ import { FornecedoresPage } from '../pages/FornecedoresPage';
 import { UnidadesPage } from '../pages/UnidadesPage';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom';
 import { PrivateRoute, ModuleRoute } from './PrivateRoute';
+import { TenantBrandProvider } from '../contexts/TenantBrandContext';
 import { validSlug } from '../services/tenantUrls';
 import { AppShell } from '../components/AppShell';
 import { LandingPage } from '../pages/LandingPage';
@@ -45,7 +46,7 @@ function TenantGate() {
   if (!tenant || !validSlug(tenant) || tenant !== tenant.toLowerCase()) {
     return <Navigate to="/" replace />;
   }
-  return <Outlet />;
+  return <TenantBrandProvider key={tenant} slug={tenant}><Outlet /></TenantBrandProvider>;
 }
 export const AppRoutes = () => (
   <BrowserRouter>

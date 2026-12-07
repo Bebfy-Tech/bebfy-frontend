@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { tenantFromPath, tenantPath } from '../services/tenantUrls';
 import { BebfyBrand } from '../components/BebfyBrand';
+import { useTenantBrand,TenantBrandMark } from '../contexts/TenantBrandContext';
 import { useTheme } from '../contexts/ThemeContext';
 import {
   ArrowLeft, ArrowRight, AlertCircle, Boxes, CreditCard, Eye, EyeOff,
@@ -28,7 +29,10 @@ export const Login: React.FC = () => {
   const [conflitoSessao, setConflitoSessao] = useState(false);
 
   const { login,notice } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { theme:globalTheme, toggleTheme:toggleGlobal } = useTheme();
+  const brand=useTenantBrand();
+  const theme=brand.active?brand.theme:globalTheme;
+  const toggleTheme=brand.active?brand.toggleTheme:toggleGlobal;
   const navigate = useNavigate();
   const slug = tenantFromPath();
 
@@ -80,13 +84,13 @@ export const Login: React.FC = () => {
     void realizarLogin(false);
   };
 
-  return <div className="bebfy-access-viewport relative isolate flex items-center justify-center overflow-hidden bg-[#041d1e] p-3 font-sans text-[#14352e] selection:bg-emerald-200 sm:p-6 lg:p-10">
+  return <div data-tenant-brand={brand.active?brand.theme:undefined} data-brand-login={brand.active?brand.aparencia.layoutLogin:undefined} style={brand.style} className="bebfy-access-viewport relative isolate flex items-center justify-center overflow-hidden bg-[#041d1e] p-3 font-sans text-[#14352e] selection:bg-emerald-200 sm:p-6 lg:p-10">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_10%,rgba(30,134,97,.35),transparent_48%),radial-gradient(ellipse_at_4%_90%,rgba(18,93,74,.35),transparent_36%)]" />
     <main className="bebfy-login-panel relative z-10 grid w-full max-w-[1050px] min-h-0 overflow-hidden rounded-[24px] border border-[#285446] bg-[#f8f6ef] shadow-[0_30px_75px_rgba(0,0,0,.3)] lg:grid-cols-2">
       <section className="bebfy-login-intro flex min-h-0 flex-col justify-between bg-[#06332d] px-6 py-6 text-white sm:px-8 sm:py-7 lg:px-10" aria-labelledby="bebfy-login-about">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link to="/" aria-label="Bebfy, página inicial" className="inline-flex">
-            <BebfyBrand light compact />
+            {brand.active?<TenantBrandMark area="login"/>:<BebfyBrand light compact />}
           </Link>
           <span className="rounded-full border border-emerald-200/20 bg-emerald-200/10 px-3 py-1.5 text-[10px] font-extrabold tracking-wider text-emerald-100/90">ACESSO DO CLIENTE</span>
         </div>
@@ -97,9 +101,9 @@ export const Login: React.FC = () => {
             <span className="min-w-0 truncate">Ambiente: {slug}</span>
           </div>
           <div>
-            <h1 id="bebfy-login-about" className="max-w-[420px] text-[clamp(1.75rem,3vw,2.45rem)] font-extrabold leading-[1.18] tracking-[-.045em]">Sua operação em boas mãos.</h1>
+            <h1 id="bebfy-login-about" className="max-w-[420px] text-[clamp(1.75rem,3vw,2.45rem)] font-extrabold leading-[1.18] tracking-[-.045em]">{brand.active?brand.nome:'Sua operação em boas mãos.'}</h1>
             <p className="mt-3 max-w-md text-sm leading-7 text-emerald-50/70">
-              Vendas, produtos, estoque e clientes organizados em um só lugar. Tudo pronto para você começar o dia.
+              {brand.active&&brand.aparencia.slogan?brand.aparencia.slogan:'Vendas, produtos, estoque e clientes organizados em um só lugar. Tudo pronto para você começar o dia.'}
             </p>
           </div>
           <div className="bebfy-login-highlights hidden grid-cols-2 gap-2 sm:grid">
@@ -117,9 +121,10 @@ export const Login: React.FC = () => {
 
       <section className={`bebfy-login-form flex min-h-0 min-w-0 flex-col justify-between px-6 py-6 transition-colors sm:px-8 sm:py-7 lg:px-10 ${theme === 'dark' ? 'bg-[#0d1e20] text-white' : 'bg-[#f8f6ef] text-[#14322e]'}`} aria-labelledby="bebfy-login-title">
         <div className="flex items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0 break-words">
+            {brand.active&&brand.aparencia.layoutLogin==='CENTRAL'&&<div className="bf-central-login-mark"><TenantBrandMark area="login"/></div>}
             <p className={`text-[11px] font-extrabold uppercase tracking-[.13em] ${theme === 'dark' ? 'text-emerald-300' : 'text-[#178463]'}`}>ÁREA DE ACESSO</p>
-            <h2 id="bebfy-login-title" className="mt-1 text-xl font-extrabold tracking-tight">Entrar no Bebfy</h2>
+            <h2 id="bebfy-login-title" className="mt-1 text-xl font-extrabold tracking-tight">{brand.active?'Entrar · '+brand.nome:'Entrar no Bebfy'}</h2>
           </div>
           <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
             className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition-colors ${theme === 'dark' ? 'border-white/15 bg-white/[.04] text-emerald-100 hover:bg-white/10' : 'border-[#d8e5db] bg-white text-[#3d665a] hover:bg-[#eef4ee]'}`}>
@@ -129,7 +134,7 @@ export const Login: React.FC = () => {
 
         <div className="my-auto py-5 lg:py-6">
           <div className="mb-5">
-            <h3 className="text-[clamp(1.65rem,2.9vw,2.15rem)] font-extrabold tracking-[-.04em]">Bem-vindo de volta.</h3>
+            <h3 className="text-[clamp(1.65rem,2.9vw,2.15rem)] font-extrabold tracking-[-.04em]">{brand.active&&brand.aparencia.mensagemLogin?brand.aparencia.mensagemLogin:'Bem-vindo de volta.'}</h3>
             <p className={`mt-2 text-sm leading-6 ${theme === 'dark' ? 'text-emerald-50/65' : 'text-[#688076]'}`}>Informe suas credenciais para continuar.</p>
           </div>
 
@@ -168,7 +173,7 @@ export const Login: React.FC = () => {
         </div>
 
         <div className={`border-t pt-3 text-center text-[11px] ${theme === 'dark' ? 'border-white/10 text-emerald-50/40' : 'border-[#dce8dc] text-[#71867b]'}`}>
-          Acesso destinado aos funcionários autorizados.
+          Acesso destinado aos funcionários autorizados.{brand.active&&<span className="block mt-1">Powered by Bebfy</span>}
         </div>
       </section>
     </main>

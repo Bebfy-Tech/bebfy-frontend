@@ -1,0 +1,48 @@
+/* Explicit tenant-only scope. The SaaS console, landing and unconfigured stores retain their original CSS. */
+[data-tenant-brand]{font-family:var(--brand-font)!important;color:var(--brand-text)!important}
+[data-tenant-brand="light"]{color-scheme:light}
+[data-tenant-brand="dark"]{color-scheme:dark}
+[data-tenant-brand] .bf-tenant-logo{display:block;width:auto;max-width:184px;max-height:46px;object-fit:contain}
+[data-tenant-brand] .bf-central-login-mark{margin-bottom:10px}
+[data-tenant-brand].bebfy-access-viewport{background:var(--brand-bg)!important}
+[data-tenant-brand].bebfy-access-viewport>div[aria-hidden=true]{display:none}
+[data-tenant-brand] .bebfy-login-panel{background:var(--brand-panel)!important;border-color:var(--brand-border)!important;border-radius:var(--brand-radius)!important;box-shadow:var(--brand-shadow)!important}
+[data-tenant-brand] .bebfy-login-intro{background:var(--brand-menu)!important;color:var(--brand-text)!important}
+[data-tenant-brand] .bebfy-login-form{background:var(--brand-panel)!important;color:var(--brand-text)!important}
+[data-tenant-brand] .bebfy-login-panel :is(h1,h2,h3,strong,label){color:var(--brand-text)!important;font-family:var(--brand-font)!important;overflow-wrap:anywhere}
+[data-tenant-brand] .bebfy-login-panel :is(p,small){color:var(--brand-muted)!important}
+[data-tenant-brand] .bebfy-login-panel :is(a,button[type=button]){color:var(--brand-accent)!important}
+[data-tenant-brand] .bebfy-login-form form label+div{background:var(--brand-field)!important;color:var(--brand-muted)!important;border-color:var(--brand-border)!important;border-radius:var(--brand-radius)!important}
+[data-tenant-brand] .bebfy-login-form input{color:var(--brand-text)!important;background:transparent!important}
+[data-tenant-brand] .bebfy-login-form input::placeholder{color:var(--brand-muted)!important}
+[data-tenant-brand] .bebfy-login-form button[type=submit]{background:var(--brand-primary)!important;color:var(--brand-ink)!important;border-radius:var(--brand-radius)!important}
+[data-tenant-brand] .bebfy-login-intro [class*="emerald"]{color:var(--brand-muted)!important;border-color:var(--brand-border)!important}
+[data-tenant-brand] .bebfy-login-highlights>div{background:var(--brand-panel)!important;border-color:var(--brand-border)!important;border-radius:var(--brand-radius)!important}
+[data-tenant-brand] .bebfy-login-form [role=alert]{color:#b91c1c!important;background:#fee2e2!important}
+[data-tenant-brand][data-brand-login=CENTRAL] .bebfy-login-panel{grid-template-columns:minmax(0,1fr)!important;max-width:480px;height:auto;max-height:calc(100dvh - 24px);overflow:auto}
+[data-tenant-brand][data-brand-login=CENTRAL] .bebfy-login-intro{display:none}
+[data-tenant-brand].bf-workspace.bebfy-workspace{--bf-bg:var(--brand-bg);--bf-panel:var(--brand-panel);--bf-line:var(--brand-border);--bf-text:var(--brand-text);--bf-muted:var(--brand-muted);--bf-accent:var(--brand-accent);background:var(--brand-bg)!important;color:var(--brand-text)!important;font-size:var(--brand-size)}
+[data-tenant-brand].bf-workspace .bf-sidebar{background:var(--brand-menu)!important;border-color:var(--brand-border)!important}
+[data-tenant-brand].bf-workspace .bf-workarea,[data-tenant-brand].bf-workspace .bf-content{background:var(--brand-bg)!important;color:var(--brand-text)!important}
+[data-tenant-brand].bf-workspace :is(h1,h2,h3){font-family:var(--brand-font)!important}
+[data-tenant-brand].bf-workspace :is(.bf-menu-link,.bf-menu-link svg,.bf-nav-category>span,.bf-nav-category>button,.bf-profile-button,.bf-breadcrumb,.bf-breadcrumb a,.bf-company small,.bf-profile-name small){color:var(--brand-muted)!important}
+[data-tenant-brand].bf-workspace .bf-menu-link:hover{background:var(--brand-field)!important;color:var(--brand-text)!important}
+[data-tenant-brand].bf-workspace .bf-menu-link.bf-menu-active{background:var(--brand-primary)!important;color:var(--brand-ink)!important;border-left-color:var(--brand-primary)!important}
+[data-tenant-brand].bf-workspace .bf-menu-link.bf-menu-active svg{color:var(--brand-ink)!important}
+[data-tenant-brand].bf-workspace .bf-company strong,[data-tenant-brand].bf-workspace .bf-profile-name strong{color:var(--brand-text)!important}
+[data-tenant-brand].bf-workspace :is(.bf-nav-search,.bf-avatar,.bf-premium-account){background:var(--brand-field)!important;color:var(--brand-text)!important;border-color:var(--brand-border)!important}
+[data-tenant-brand].bf-workspace .bf-nav-search input{color:var(--brand-text)!important}
+[data-tenant-brand].bf-workspace .bf-nav-search input::placeholder{color:var(--brand-muted)!important}
+[data-tenant-brand].bf-workspace .bf-powered-brand{font-size:10px;text-align:center;padding:2px 0 5px;color:var(--brand-muted)}
+[data-tenant-brand][data-brand-density=COMPACTA] .bf-menu-link{padding-block:4px!important;min-height:25px!important}
+[data-tenant-brand].bf-workspace :is(.bf-panel,.bf-dash-kpi,.bf-dash-panel,.bf-dialog-body,.bf-record-actions,.bf-dialog-heading,.rl-panel,.bi-kpi){background:var(--brand-panel)!important;color:var(--brand-text)!important;border-color:var(--brand-border)!important;border-radius:var(--brand-radius)!important;box-shadow:var(--brand-shadow)!important}
+[data-tenant-brand].bf-workspace :is(.bf-input,.bf-secondary,.rl-secondary,.bf-dash-action:not(.bf-dash-primary)){background:var(--brand-field)!important;color:var(--brand-text)!important;border-color:var(--brand-border)!important;border-radius:var(--brand-radius)!important}
+[data-tenant-brand].bf-workspace :is(.bf-dash-primary,.rl-primary,.bf-action:not(.bf-secondary)){background:var(--brand-primary)!important;color:var(--brand-ink)!important;border-color:var(--brand-primary)!important;border-radius:var(--brand-radius)!important}
+[data-tenant-brand].bf-workspace :is(.bf-dash-section-title small,.bf-dash-note,.rl-kpi small,.bi-kpi small,.bi-note,.bf-dash-kpi>div){color:var(--brand-muted)!important}
+[data-tenant-brand].bf-workspace :is(.rl-page,.bf-dashboard){color:var(--brand-text)!important}
+[data-tenant-brand].bf-workspace :is(table thead,table th){background:var(--brand-field)!important;color:var(--brand-text)!important;border-color:var(--brand-border)!important}
+[data-tenant-brand].bf-workspace table td{border-color:var(--brand-border)!important}
+[data-tenant-brand].bf-workspace table tbody tr:hover{background:var(--brand-field)!important}
+[data-tenant-brand] :is(input,select,textarea,button,a):focus-visible{outline:2px solid var(--brand-accent)!important;outline-offset:2px}
+[data-tenant-brand] :is(input,select,textarea){accent-color:var(--brand-primary)}
+@media(max-width:1023px){[data-tenant-brand][data-brand-login=CENTRAL] .bebfy-login-panel{max-height:none}}

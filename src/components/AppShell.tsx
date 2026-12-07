@@ -3,6 +3,7 @@ import './tenant-workspace.css';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home, BarChart3, Building2, ChevronDown, ChevronRight, Search, CreditCard, FileBarChart, HandCoins, Layers3, LogOut, Menu, Package, Settings, ShoppingCart, Truck, UserRound, Users, Wallet, Warehouse, X, FileUp, CircleHelp, Store, Boxes, ClipboardList, Ruler } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useTenantBrand,TenantBrandMark } from '../contexts/TenantBrandContext';
 import { BebfyBrand } from './BebfyBrand';
 import { ProfileModal } from './ProfileModal';
 import { tenantPath } from '../services/tenantUrls';
@@ -50,6 +51,9 @@ const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]
 const roleLabels:Record<string,string>={PROPRIETARIO:'Proprietário',ADMINISTRADOR:'Administrador',GERENTE:'Gerente',OPERADOR_CAIXA:'Operador de caixa',FUNCIONARIO:'Funcionário',ESTOQUISTA:'Estoquista',ENTREGADOR:'Entregador'};
 export function AppShell(){
  const {user,empresa,logout,modules,modulesStatus,refreshModules}=useAuth();
+ const brand=useTenantBrand();
+ const personalizada=brand.active&&brand.empresaId===empresa?.id;
+ const nomeEmpresa=personalizada?brand.nome:empresa?.nomeFantasia||'Distribuidora';
  const location=useLocation(),navigate=useNavigate();
  const [open,setOpen]=useState(false),[profileOpen,setProfileOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false),[query,setQuery]=useState('');
  const [moreOpen,setMoreOpen]=useState(false);
@@ -96,11 +100,11 @@ export function AppShell(){
  const links=(items:Item[])=>items.filter(matches).map(i=><NavLink key={i.to} to={tenantPath(i.to)} end={i.to==='/estoque'||i.to==='/financeiro'} title={i.label} onClick={()=>closeNav()} className={({isActive})=>'bf-menu-link '+(isActive?'bf-menu-active':'')}><i.icon size={17}/><span>{i.label}</span></NavLink>);
  const more=additional.filter(matches);
  const showProfile=()=>{setAccountOpen(false);setOpen(false);setProfileOpen(true);};
- return <div className={'bebfy-workspace bf-workspace bf-premium-shell bf-shell-v22 '+(isPdv?'bebfy-pdv-mode':'')}>
+ return <div data-tenant-brand={personalizada?brand.theme:undefined} data-brand-density={personalizada?brand.aparencia.densidadeMenu:undefined} style={personalizada?brand.style:undefined} className={'bebfy-workspace bf-workspace bf-premium-shell bf-shell-v22 '+(isPdv?'bebfy-pdv-mode':'')}>
   {open&&<button type="button" tabIndex={-1} className="bf-mobile-backdrop" aria-label="Fechar navegação" onClick={()=>closeNav(true)}/>}
   <aside ref={sidebar} className={'bebfy-sidebar bf-sidebar '+(open?'bf-sidebar-open':'')} aria-label="Menu da distribuidora" id="bf-tenant-sidebar">
-    <div className="bf-sidebar-brand"><Link to={tenantPath('dashboard')} aria-label="Bebfy, visão geral" onClick={()=>closeNav()}><BebfyBrand light compact/></Link><button type="button" className="bf-mobile-close" aria-label="Fechar menu" onClick={()=>closeNav(true)}><X size={20}/></button></div>
-    <div className="bf-company"><Store size={22}/><div><strong title={empresa?.nomeFantasia}>{empresa?.nomeFantasia||'Distribuidora'}</strong><small title={empresa?.subdominio}>{empresa?.subdominio||'Empresa conectada'}</small></div></div>
+    <div className="bf-sidebar-brand"><Link to={tenantPath('dashboard')} aria-label="Bebfy, visão geral" onClick={()=>closeNav()}>{personalizada?<TenantBrandMark area="sidebar"/>:<BebfyBrand light compact/>}</Link><button type="button" className="bf-mobile-close" aria-label="Fechar menu" onClick={()=>closeNav(true)}><X size={20}/></button></div>
+    <div className="bf-company"><Store size={22}/><div><strong title={nomeEmpresa}>{nomeEmpresa}</strong><small title={empresa?.subdominio}>{empresa?.subdominio||'Empresa conectada'}</small></div></div>
     <div className="bf-nav-search"><Search size={15}/><input ref={searchRef} aria-label="Buscar tela no menu" placeholder="Buscar tela…" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" aria-label="Limpar busca" onClick={()=>{setQuery('');searchRef.current?.focus();}}><X size={15}/></button>}</div>
     <nav className="bf-sidebar-nav" aria-label="Módulos disponíveis">
       {groups.map(group=>group.items.some(matches)&&<div key={group.label} className="bf-nav-category"><span>{group.label}</span><div>{links(group.items)}</div></div>)}
@@ -110,6 +114,7 @@ export function AppShell(){
       {modulesStatus==='ready'&&query&&!allItems.some(matches)&&<p className="bf-menu-status">Nenhuma tela disponível com esse nome.</p>}
     </nav>
     <div ref={accountRef} className="bf-sidebar-footer">
+      {personalizada&&<div className="bf-powered-brand">Powered by Bebfy</div>}
       {accountOpen&&<div className="bf-premium-account"><button type="button" onClick={showProfile}><UserRound size={16}/> Meu perfil</button><button type="button" onClick={()=>{logout();navigate(tenantPath(),{replace:true});}}><LogOut size={16}/> Sair do sistema</button></div>}
       <button type="button" className="bf-profile-button" aria-expanded={accountOpen} onClick={()=>setAccountOpen(v=>!v)}><span className="bf-avatar">{(user?.nome||'U')[0].toUpperCase()}</span><span className="bf-profile-name"><strong title={user?.nome}>{user?.nome||'Operador'}</strong><small>{roleLabels[user?.cargo||'']||'Perfil'}</small></span><ChevronDown size={16}/></button>
     </div>
