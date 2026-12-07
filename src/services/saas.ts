@@ -1,4 +1,5 @@
 import { saasClient } from './saasAuth';
+import type {IdentidadeVisual} from './identidade-visual';
 
 export type TipoPlanoSaas = 'VAREJO_BASICO' | 'VAREJO_PRO' | 'ATACADO_FULL' | 'PERSONALIZADO';
 export interface PlanoEntrada { nome: string; tipo: TipoPlanoSaas; precoMensal: number; modulosPadrao?: NomeModulo[]; }
@@ -85,6 +86,7 @@ export interface CriarEmpresaSaas {
   nomeResponsavel: string;
   cpfResponsavel: string;
   senhaInicial: string;
+  identidadeVisual?:IdentidadeVisual;
 }
 
 export interface SaasCobranca {

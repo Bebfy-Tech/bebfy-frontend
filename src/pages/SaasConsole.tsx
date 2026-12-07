@@ -11,6 +11,8 @@ import { SaasFuncionarios } from './SaasFuncionarios';
 import { SaasFinanceiro } from './SaasFinanceiro';
 import { SaasSuporte } from './SaasSuporte';
 import { SaasTeste } from './SaasTeste';
+import { IdentidadeVisualEditor,IdentidadeVisualEmpresa } from './IdentidadeVisualEmpresa';
+import { identidadePadrao } from '../services/identidade-visual';
 import { SaasCompanies, SaasCompanyHistory } from './SaasCompanies';
 import { SaasModules } from './SaasModules';
 import { SaasPlans } from './SaasPlans';
@@ -68,13 +70,14 @@ export function SaasConsole() {
   const [planos,setPlanos] = useState<PlanoSaas[]>([]);
   const [planosDisponiveis,setPlanosDisponiveis]=useState(false);
   const [selected,setSelected] = useState<EmpresaSaas|null>(null);
-  const [companyTab,setCompanyTab]=useState<'resumo'|'financeiro'|'modulos'|'acessos'|'historico'>('resumo');
+  const [companyTab,setCompanyTab]=useState<'resumo'|'financeiro'|'modulos'|'acessos'|'historico'|'identidade'>('resumo');
   const [mobileMenu,setMobileMenu] = useState(false);
   const [profileOpen,setProfileOpen] = useState(false);
   const [supportCompanyId,setSupportCompanyId] = useState<number|null>(null);
   const [graceDays,setGraceDays] = useState(7);
   const [graceReason,setGraceReason] = useState('Prorrogação solicitada pelo cliente para regularização do pagamento.');
   const [creating,setCreating] = useState(false);
+  const [processandoLogo,setProcessandoLogo]=useState(false);
   const [newCompany,setNewCompany] = useState<CriarEmpresaSaas>(blank());
   const [slugCheck,setSlugCheck] = useState<{status:'empty'|'checking'|'available'|'taken'|'error'; sugestoes:string[]}>({status:'empty',sugestoes:[]});
   const normalizedSlug = newCompany.subdominio.trim().toLowerCase();
@@ -218,7 +221,7 @@ export function SaasConsole() {
     }catch(e){setAlert(errorMessage(e));}finally{setBusy(false);}
   }
   async function createCompany(e:React.FormEvent) {
-    e.preventDefault();if(busy)return;
+    e.preventDefault();if(busy||processandoLogo)return;
     if(!newCompany.planoId){setAlert('Selecione um plano.');return;}
     if(slugCheck.status!=='available'){setAlert('Confirme um endereço disponível para a distribuidora.');return;}
     setBusy(true);setAlert('');setOk('');
@@ -353,7 +356,7 @@ export function SaasConsole() {
             <div className={`${card} p-6`}><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-4"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-emerald-400/10 text-emerald-300"><Building2 size={26}/></span><div><h2 className="text-xl font-extrabold">{selected.nomeFantasia}</h2><p className="mt-1 text-xs text-slate-400">#{selected.id} · {selected.subdominio||selected.slug} · {selected.cnpj||'Documento não cadastrado'}</p></div></div><div className="flex flex-wrap items-center gap-3"><StatusBadge value={selected.status}/><button type="button" onClick={openCompanyEditor} className="rounded-xl border border-emerald-300/25 px-4 py-2.5 text-xs font-bold text-emerald-200 hover:bg-white/5"><Settings2 size={15} className="mr-1 inline"/> Editar cadastro</button></div></div>
               <div className="mt-6 grid gap-4 border-t border-white/10 pt-6 text-sm sm:grid-cols-3"><div><span className="text-slate-500">Funcionários</span><strong className="mt-1 block text-xl">{selected._count.funcionarios}</strong></div><div><span className="text-slate-500">Produtos</span><strong className="mt-1 block text-xl">{selected._count.produtos}</strong></div><div><span className="text-slate-500">Vendas</span><strong className="mt-1 block text-xl">{selected._count.vendas}</strong></div></div>
             </div>
-            <nav className="sc-tabs" aria-label="Ficha da distribuidora">{([{id:'resumo',label:'Resumo'},{id:'financeiro',label:'Financeiro'},{id:'modulos',label:'Módulos'},{id:'acessos',label:'Acessos'},{id:'historico',label:'Histórico'}] as const).map(t=><button type="button" disabled={busy} key={t.id} aria-pressed={companyTab===t.id} onClick={()=>setCompanyTab(t.id)}>{t.label}</button>)}</nav>
+            <nav className="sc-tabs" aria-label="Ficha da distribuidora">{([{id:'resumo',label:'Resumo'},{id:'financeiro',label:'Financeiro'},{id:'modulos',label:'Módulos'},{id:'acessos',label:'Acessos'},{id:'historico',label:'Histórico'},{id:'identidade',label:'Identidade visual'}] as const).map(t=><button type="button" disabled={busy} key={t.id} aria-pressed={companyTab===t.id} onClick={()=>setCompanyTab(t.id)}>{t.label}</button>)}</nav>
             {companyTab==='resumo'&&<>
             <div className="sc-detail-grid"><section className="sc-panel"><h3>Dados comerciais</h3><dl className="sc-dl"><dt>Razão social</dt><dd>{selected.razaoSocial||'Não informada'}</dd><dt>Documento</dt><dd>{selected.cnpj||'Não informado'}</dd><dt>Telefone</dt><dd>{selected.config?.telefone||'Não informado'}</dd><dt>Endereço</dt><dd>{selected.config?.endereco||'Não informado'}</dd><dt>Cadastro</dt><dd>{new Date(selected.criadoEm).toLocaleDateString('pt-BR')}</dd><dt>Responsável</dt><dd>{selected.funcionarios?.[0]?.nome||'Não localizado'}</dd></dl></section><section className="sc-panel"><h3>Assinatura e operação</h3><dl className="sc-dl"><dt>Plano</dt><dd>{selected.plano?.nome||'Sem plano'}</dd><dt>Mensalidade do plano</dt><dd>{selected.plano?money(Number(selected.plano.precoMensal)):'—'}</dd><dt>Clientes cadastrados</dt><dd>{selected._count.clientes??'—'}</dd><dt>Módulos ativos</dt><dd>{DISPONIVEIS.filter(m=>moduloLiberado(selected,m.key)).length} / {DISPONIVEIS.length}</dd><dt>Situação financeira</dt><dd>{selected.inadimplente?'Inadimplente':'Regular'}</dd><dt>Endereço de acesso</dt><dd><a className="text-emerald-300 break-all" href={'/'+encodeURIComponent(selected.subdominio||selected.slug)} target="_blank" rel="noopener noreferrer">bebfy.com.br/{selected.subdominio||selected.slug}</a></dd></dl></section></div>
             <div className="sc-actions"><a className="sd-secondary" href={'https://bebfy.com.br/'+encodeURIComponent(selected.subdominio||selected.slug)} target="_blank" rel="noopener noreferrer">Abrir login do cliente</a><button type="button" className="sd-secondary" disabled={busy} onClick={()=>{void navigator.clipboard.writeText('https://bebfy.com.br/'+(selected.subdominio||selected.slug)).then(()=>setOk('Link copiado.')).catch(()=>setAlert('Não foi possível copiar. Utilize o link de acesso.'));}}>Copiar link</button><button className="sd-secondary" disabled={busy} onClick={()=>setCompanyTab('financeiro')}>Controle financeiro</button>{(user?.cargo==='SUPER_ADMIN'||user?.permissoes.includes('SUPORTE'))&&<button className="sd-secondary" disabled={busy} onClick={()=>{setSupportCompanyId(selected.id);setSection('suporte');setSelected(null);}}>Ordens de serviço e suporte</button>}<button className="sd-secondary" disabled={busy} onClick={openCompanyEditor}>Editar dados e responsável</button></div>
@@ -406,6 +409,7 @@ export function SaasConsole() {
             </section>}
             {companyTab==='acessos'&&<section className="sc-panel"><h3>Responsável e credenciais</h3>{selected.funcionarios?.[0]?<><dl className="sc-dl"><dt>Proprietário</dt><dd>{selected.funcionarios[0].nome}</dd><dt>Código de acesso</dt><dd>{selected.funcionarios[0].codigo??'—'}</dd><dt>E-mail</dt><dd>{selected.funcionarios[0].usuario?.email||'Não cadastrado'}</dd><dt>Conta do usuário</dt><dd>{selected.funcionarios[0].usuario?.ativo?'Ativa':'Inativa ou não cadastrada'}</dd><dt>Situação da empresa</dt><dd>{statusText[selected.status]}</dd></dl><button className="sd-primary" disabled={busy} onClick={openCompanyEditor}>Editar responsável / senha temporária</button><p className="sd-muted">Não é possível visualizar a senha atual. A redefinição encerra a sessão anterior. O gerenciamento dos demais funcionários continua no painel da distribuidora.</p></>:<p className="sd-empty">Proprietário não localizado.</p>}</section>}
             {companyTab==='historico'&&<SaasCompanyHistory empresa={selected}/>}
+            {companyTab==='identidade'&&<IdentidadeVisualEmpresa key={selected.id} empresaId={selected.id} nome={selected.nomeFantasia} disabled={busy}/>}
           </div>}
 
           {section==='planos'&&<SaasPlans planos={planos} available={planosDisponiveis} busy={busy} descriptions={modDescriptions} onCreate={()=>openPlanEditor()} onEdit={openPlanEditor} onRefresh={()=>void refresh()}/>}
@@ -488,8 +492,9 @@ export function SaasConsole() {
           <div><label htmlFor="email" className={label}>E-mail do responsável</label><input id="email" type="email" className={input} required autoComplete="off" value={newCompany.email} onChange={e=>setNewCompany(p=>({...p,email:e.target.value}))}/></div>
           <div><label htmlFor="senha-inicial" className={label}>Senha inicial</label><input id="senha-inicial" type="password" className={input} required autoComplete="new-password" value={newCompany.senhaInicial} onChange={e=>setNewCompany(p=>({...p,senhaInicial:e.target.value}))}/></div>
         </div>
-        <p className="text-xs leading-relaxed text-slate-400">A empresa será criada no status “Em teste”, com um proprietário inicial e código de operador 1. Oriente o responsável a trocar sua senha após o primeiro acesso.</p>
-        <div className="flex flex-wrap justify-end gap-3 border-t border-white/10 pt-5"><button type="button" onClick={()=>{if(!busy&&window.confirm('Fechar cadastro e descartar os dados preenchidos?'))setCreating(false);}} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold">Cancelar</button><button disabled={busy||!planos.length||slugCheck.status!=='available'} type="submit" className="flex items-center gap-2 rounded-xl bg-emerald-300 px-5 py-3 text-sm font-extrabold text-[#062116] disabled:opacity-50">{busy?'Salvando…':'Criar distribuidora'} <Check size={17}/></button></div>
+        <IdentidadeVisualEditor nome={newCompany.nome||'Sua distribuidora'} value={newCompany.identidadeVisual??identidadePadrao()} disabled={busy} onBusy={setProcessandoLogo} onChange={identidadeVisual=>setNewCompany(p=>({...p,identidadeVisual}))}/>
+         <p className="text-xs leading-relaxed text-slate-400">A empresa será criada no status “Em teste”, com um proprietário inicial e código de operador 1. Oriente o responsável a trocar sua senha após o primeiro acesso.</p>
+        <div className="flex flex-wrap justify-end gap-3 border-t border-white/10 pt-5"><button type="button" onClick={()=>{if(!busy&&window.confirm('Fechar cadastro e descartar os dados preenchidos?'))setCreating(false);}} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-bold">Cancelar</button><button disabled={busy||processandoLogo||!planos.length||slugCheck.status!=='available'} type="submit" className="flex items-center gap-2 rounded-xl bg-emerald-300 px-5 py-3 text-sm font-extrabold text-[#062116] disabled:opacity-50">{busy?'Salvando…':'Criar distribuidora'} <Check size={17}/></button></div>
       </form></div></div>}
     <SaasProfile open={profileOpen} onClose={()=>setProfileOpen(false)} />
   </main>;
