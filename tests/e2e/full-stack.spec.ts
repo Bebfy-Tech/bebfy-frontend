@@ -853,6 +853,48 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       await expect(coDlg.getByRole('button',{name:'Ceder equipamento',exact:true})).toBeEnabled();
       await testInfo.attach('comodatos-historico-desktop',{body:await a.screenshot(),contentType:'image/png'});
       await a.keyboard.press('Escape');
+      // Stage 48: verify analytical views against real financial titles and partial settlements.
+      const fin='/financeiro',avFin=fin+'/avancado',diaFin=(n:number)=>new Date(Date.now()-10800000+n*86400000).toISOString().slice(0,10);
+      const tituloFin=await post(fin+'/contas-receber',{descricao:'Carteira atrasada QA Browser',valor:100.10,dataVencimento:diaFin(-35),clienteId:cliente.id});
+      await post(fin+'/contas-receber/'+tituloFin.id+'/baixas',{principal:20.05,forma:'DINHEIRO',chaveOperacao:crypto.randomUUID()});
+      await post(fin+'/contas-pagar',{descricao:'Projeção despesa QA Browser',valor:30.15,dataVencimento:diaFin(2)});
+      const carteiraFin=await get(avFin+'/carteira?tipo=RECEBER&faixa=DE_31_A_60&q=Carteira%20atrasada%20QA%20Browser');
+      expect(carteiraFin.total).toBe(1);expect(carteiraFin.itens[0]).toMatchObject({id:tituloFin.id,saldo:'80.05',diasAtraso:35});
+      await a.goto('/'+SLUG+'/financeiro');
+      await expect(a.getByRole('heading',{name:'Gestão Financeira',exact:true})).toBeVisible();
+      await a.getByRole('button',{name:'Gestão avançada',exact:true}).click();
+      await expect(a.getByRole('heading',{name:'Projeção de títulos em aberto',exact:true})).toBeVisible();
+      await a.getByLabel('Horizonte financeiro',{exact:true}).selectOption('7');
+      await expect(a.getByRole('heading',{name:'Calendário financeiro',exact:true})).toBeVisible();
+      await expect(a.getByRole('button',{name:'Imprimir projeção',exact:true})).toBeEnabled();
+      const projFin=await get(avFin+'/projecao?dias=7');
+      expect(projFin.projecao).toHaveLength(7);
+      expect(Number(projFin.vencidos.receber.valor)).toBeGreaterThanOrEqual(80.05);
+      expect(Number(projFin.projecao[2].pagar.valor)).toBeGreaterThanOrEqual(30.15);
+      await expect(a.getByText('7 dias exibidos',{exact:true})).toBeVisible();
+      await testInfo.attach('financeiro-avancado-projecao-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      await a.getByRole('button',{name:'Carteira e atrasos',exact:true}).click();
+      await a.getByLabel('Tipo de carteira',{exact:true}).selectOption('RECEBER');
+      await a.getByLabel('Faixa de vencimento',{exact:true}).selectOption('DE_31_A_60');
+      await a.getByLabel('Pesquisar análise financeira',{exact:true}).fill('Carteira atrasada QA Browser');
+      await a.getByRole('button',{name:'Pesquisar',exact:true}).click();
+      const linhaFin=a.getByRole('row').filter({hasText:'Carteira atrasada QA Browser'});
+      await expect(linhaFin).toContainText('80,05');await expect(linhaFin).toContainText('31 a 60 dias de atraso');
+      await expect(a.getByRole('button',{name:'Imprimir página',exact:true})).toBeEnabled();
+      await testInfo.attach('financeiro-avancado-carteira-desktop',{body:await a.screenshot(),contentType:'image/png'});
+      await a.setViewportSize({width:393,height:851});
+      await expect(a.getByRole('heading',{name:'Carteira de títulos',exact:true})).toBeVisible();
+      const larguraFin=await a.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+      expect(larguraFin.scroll).toBeLessThanOrEqual(larguraFin.viewport+4);
+      await testInfo.attach('financeiro-avancado-carteira-mobile',{body:await a.screenshot(),contentType:'image/png'});
+      await a.getByRole('button',{name:'Análise de recebíveis',exact:true}).click();
+      await a.getByLabel('Início dos recebíveis',{exact:true}).fill(diaFin(-7));
+      await a.getByLabel('Fim dos recebíveis',{exact:true}).fill(diaFin(0));
+      await a.getByRole('button',{name:'Pesquisar',exact:true}).click();
+      await expect(a.getByText('Saldo conhecido',{exact:true}).first()).toBeVisible();
+      await expect(a.getByRole('button',{name:'Imprimir página',exact:true})).toBeEnabled();
+      await a.setViewportSize({width:1440,height:900});
+      await testInfo.attach('financeiro-avancado-recebiveis-desktop',{body:await a.screenshot(),contentType:'image/png'});
       jornadaConcluida=true;
     }finally{
       // The CI database is disposable. Preserve the original assertion if the journey failed with an active reservation.
