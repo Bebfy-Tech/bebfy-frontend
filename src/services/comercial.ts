@@ -14,7 +14,7 @@ export type Simulacao={unidades:number;fator:number;quantidade:number;precoUnita
 export type CreditoB2B={aprovavel:boolean;motivos:string[];exposicao:string;disponivel:string|null;fiado:string;titulos:string;vencidos:string;comprometido:string;pretendido:string;limite:string;modalidade:string;creditoBloqueado:boolean;bloquearVencidos:boolean;motivoCredito:string|null;revisao:number;quantidadeTitulos:number;quantidadeVencidos:number};
 export type EnderecoB2B={id:string;nome:string;endereco:string;ativo:boolean};
 export type HistoricoB2B={id:string;status:string;total:string;valorPrazo:string;criadoEm:string;reservaAte:string|null};
-export type DesempenhoVendedor={mes:string;meta:string|null;revisao:number|null;reservado:string;progresso:string|null;comissaoPrevista:string;situacoes:{status:string;quantidade:number;total:string}[];criterio:string};
+export type DesempenhoVendedor={mes:string;meta:string|null;revisao:number|null;reservado:string;progresso:string|null;comissaoPrevista:string;expedicao:{quantidade:number;bruto:string;devolvido:string;liquido:string;comissaoBruta:string;estornoComissao:string;comissaoLiquida:string;progresso:string|null};criterioExpedicao:string;situacoes:{status:string;quantidade:number;total:string}[];criterio:string};
 export type Auditoria={id:string;acao:string;usuarioId:string|null;criadoEm:string;detalhes:string|null};
 const base='/atacado/comercial';
 const get=<T>(path:string,params?:object)=>api.get<T>(base+path,{params}).then(r=>r.data);
