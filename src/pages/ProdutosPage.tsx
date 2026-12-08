@@ -22,7 +22,7 @@ const campos=definicoes.produtos.fields;
 const metadados={marca:120,fabricante:160,grupo:120,subgrupo:120,descricaoComplementar:2000,ncm:8,cest:7} as const;
 const limite=(key:string)=>metadados[key as keyof typeof metadados];
 type Filtro='todos'|'ativos'|'inativos'|'baixo'|'validade';
-type Aba='identificacao'|'comercial'|'estoque'|'historico'|'precos'|'embalagens';
+type Aba='identificacao'|'comercial'|'estoque'|'historico'|'precos'|'embalagens'|'gerencial';
 const num=(v:unknown)=>Number(v)||0;
 const baixo=(p:Linha)=>Boolean(p.ativo)&&num(p.estoqueAtual)<=num(p.estoqueMinimo);
 const vencendo=(p:Linha)=>Boolean(p.ativo)&&Array.isArray(p.lotes)&&p.lotes.some((l:Linha)=>lotStatus(l)==='avencer');
@@ -44,9 +44,44 @@ function ProductField({campo,draft,categories,change,disabled=false}:{campo:Camp
  </label>;
 }
 
+type FichaGerencial={
+ periodo:{inicio:string;fim:string;dias:number};
+ compras:{total:number;limite:number;itens:{id:number;unidades:number;valor:string|number;custoUnitario:string|number;recebimento:{id:number;criadoEm:string;compra:{id:number;codigoCompra:string|number|null;fornecedorId:number;fornecedorNome:string|null}}}[]}|null;
+ varejo:{linhas:number;quantidadeComercial:number;unidadesEstoqueConhecidas:number;linhasSemConversao:number;valorBrutoItens:string|number}|null;
+};
+function FichaGerencialProduto({produtoId,comprasAtivas,varejoAtivo}:{produtoId:string;comprasAtivas:boolean;varejoAtivo:boolean}){
+ const [dados,setDados]=useState<FichaGerencial|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[rev,setRev]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();let live=true;
+  setDados(null);setLoading(true);setError('');
+  api.get<FichaGerencial>('/produtos/'+encodeURIComponent(produtoId)+'/ficha-gerencial',{signal:controller.signal})
+   .then(r=>{if(live)setDados(r.data)})
+   .catch(e=>{if(live)setError(mensagemErro(e))})
+   .finally(()=>{if(live)setLoading(false)});
+  return()=>{live=false;controller.abort()};
+ },[produtoId,rev,comprasAtivas,varejoAtivo]);
+ const varejo=varejoAtivo?dados?.varejo:null,compras=comprasAtivas?dados?.compras:null;
+ return <section className="bp-lotes-ficha" aria-label="Ficha gerencial do produto">
+  <div className="bp-lotes-toolbar"><h3>Compras e desempenho</h3><button type="button" className="bp-secondary" disabled={loading} onClick={()=>setRev(v=>v+1)}><RefreshCcw size={15}/> Atualizar ficha</button></div>
+  <Notice message={error}/>
+  {loading?<p className="bp-note" role="status">Carregando ficha gerencial...</p>:dados&&!error&&<>
+   {varejoAtivo&&<><h3>Desempenho do varejo</h3>{varejo?<><p className="bp-note">Últimos {dados.periodo.dias} dias · {dataBR(dados.periodo.inicio)} a {dataBR(dados.periodo.fim)}. Somente vendas concluídas.</p>
+    <div className="bp-summary-grid">{[{n:'Itens de venda',v:varejo.linhas.toLocaleString('pt-BR')},{n:'Unidades de estoque conhecidas',v:varejo.unidadesEstoqueConhecidas.toLocaleString('pt-BR')},{n:'Valor bruto dos itens',v:dinheiro(varejo.valorBrutoItens)}].map(k=><div className="bp-mini" key={k.n}><div><small>{k.n}</small><strong>{k.v}</strong></div></div>)}</div>
+    <p className="bp-note">Valor bruto antes do desconto global da venda; não representa receita líquida. Quantidades comerciais podem combinar embalagens diferentes.</p>
+    {varejo.linhasSemConversao>0&&<p className="bp-note">{varejo.linhasSemConversao} item(ns) sem conversão histórica registrada; o total de unidades é parcial.</p>}</>:<p className="bp-note">Desempenho indisponível para este acesso.</p>}</>}
+   {comprasAtivas&&<><h3>Recebimentos de compras</h3>{compras?<><p className="bp-note">{compras.total} registro(s) válido(s). Exibindo os {compras.itens.length} mais recentes (limite {compras.limite}). Estornos não incluídos.</p>
+    {compras.itens.length>0?<div className="bp-table-wrap"><table aria-label="Recebimentos do produto"><thead><tr><th>Data</th><th>Fornecedor da compra</th><th>Compra</th><th>Unidades</th><th>Custo unitário</th><th>Valor</th></tr></thead><tbody>{compras.itens.map(i=><tr key={i.id}><td>{dataBR(i.recebimento.criadoEm)}</td><td>{i.recebimento.compra.fornecedorNome||'Não informado'}</td><td>{i.recebimento.compra.codigoCompra??i.recebimento.compra.id}</td><td>{i.unidades.toLocaleString('pt-BR')}</td><td>{dinheiro(i.custoUnitario)}</td><td>{dinheiro(i.valor)}</td></tr>)}</tbody></table></div>:<p className="bp-note">Nenhum recebimento de compra válido encontrado.</p>}</>:<p className="bp-note">Recebimentos indisponíveis para este acesso.</p>}</>}
+  </>}
+ </section>;
+}
+
 export function ProdutosPage(){
  const {user,modules}=useAuth();
  const canManage=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo||'')||Boolean(user?.permissoes?.includes('PRODUTOS_GERENCIAR'));
+ const gestorFicha=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo||'')&&canManage;
+ const comprasFicha=hasModule(modules,'COMPRAS_FORNECEDORES');
+ const varejoFicha=hasModule(modules,'CAIXA_PDV')&&hasModule(modules,'RELATORIOS_AVANCADOS');
+ const fichaAtiva=gestorFicha&&(comprasFicha||varejoFicha);
  const lotesAtivos=hasModule(modules,'ESTOQUE_LOTES');
  const cascosAtivos=hasModule(modules,'VASILHAMES_RETORNAVEIS');
  const [items,setItems]=useState<Linha[]>([]),[categories,setCategories]=useState<Linha[]>([]),[unidades,setUnidades]=useState<Unidade[]>([]);
@@ -79,6 +114,7 @@ export function ProdutosPage(){
  useEffect(()=>{if(aba!=='historico'||id==null)return;let alive=true;setHistoryLoading(true);setHistoryError('');
   recursoApi.listar('/movimentacoes-estoque').then(r=>{if(alive)setHistory(r.filter(m=>String(m.produtoId)===String(id)));}).catch(e=>{if(alive)setHistoryError(mensagemErro(e));}).finally(()=>{if(alive)setHistoryLoading(false);});return()=>{alive=false;};
  },[aba,id]);
+ useEffect(()=>{if(aba==='gerencial'&&!fichaAtiva)setAba('identificacao');},[aba,fichaAtiva]);
  const editable=canManage&&(!selected||Boolean(selected.ativo));
  const change=(key:string,v:string|boolean)=>setDraft(d=>d?{...d,[key]:v}:d);
  async function save(e:React.FormEvent){e.preventDefault();if(!draft||!editable||busy)return;
@@ -126,16 +162,17 @@ export function ProdutosPage(){
     {fields(['nome','categoriaId'])}<label className="bp-field"><span>Unidade de estoque</span>{!editable?<input readOnly value={String(draft.unidadeMedida??'UN')}/>:<select disabled={busy} value={String(draft.unidadeMedidaId??'')} onChange={e=>{const u=unidades.find(x=>x.id===e.target.value);if(u)setDraft(d=>d?{...d,unidadeMedidaId:u.id,unidadeMedida:u.sigla}:d);}}><option value="">{selected?'Anterior: '+String(selected.unidadeMedida??'UN'):'Selecione...'}</option>{unidades.filter(u=>u.ativo||u.id===selected?.unidadeMedidaId).map(u=><option key={u.id} value={u.id} disabled={!u.ativo}>{u.sigla} — {u.descricao}{u.ativo?'':' (inativa)'}</option>)}</select>}</label>
    </div>
   </section>
-  <nav className="bp-tabs" aria-label="Seções da ficha">{([{key:'identificacao',label:'Identificação',Icon:Package},{key:'comercial',label:'Comercial',Icon:ShoppingCart},{key:'estoque',label:'Estoque',Icon:Grid2X2},{key:'historico',label:'Movimentações',Icon:Clock},{key:'precos',label:'Histórico de preços',Icon:ShoppingCart},{key:'embalagens',label:'Embalagens',Icon:Package}] as const).filter(t=>(t.key!=='precos'&&t.key!=='embalagens')||(canManage&&selected)).map(t=><button key={t.key} type="button" aria-pressed={aba===t.key} onClick={()=>setAba(t.key)}><t.Icon size={19}/>{t.label}</button>)}</nav>
+  <nav className="bp-tabs" aria-label="Seções da ficha">{([{key:'identificacao',label:'Identificação',Icon:Package},{key:'comercial',label:'Comercial',Icon:ShoppingCart},{key:'estoque',label:'Estoque',Icon:Grid2X2},{key:'historico',label:'Movimentações',Icon:Clock},{key:'precos',label:'Histórico de preços',Icon:ShoppingCart},{key:'embalagens',label:'Embalagens',Icon:Package},{key:'gerencial',label:'Ficha gerencial',Icon:ShoppingCart}] as const).filter(t=>t.key==='gerencial'?Boolean(fichaAtiva&&selected):(t.key!=='precos'&&t.key!=='embalagens')||(canManage&&selected)).map(t=><button key={t.key} type="button" aria-pressed={aba===t.key} onClick={()=>setAba(t.key)}><t.Icon size={19}/>{t.label}</button>)}</nav>
   <div className={"bp-ficha-body "+(aba==='estoque'?'bp-ficha-estoque':'')}>
    <section className="bp-panel bp-detail">
-    <h2>{aba==='identificacao'?'Informações gerais':aba==='comercial'?'Preços e condições comerciais':aba==='estoque'?'Estoque e lotes':aba==='precos'?'Histórico de preços e custos':aba==='embalagens'?'Embalagens adicionais':'Histórico de movimentações'}</h2>
+    <h2>{aba==='identificacao'?'Informações gerais':aba==='comercial'?'Preços e condições comerciais':aba==='estoque'?'Estoque e lotes':aba==='precos'?'Histórico de preços e custos':aba==='embalagens'?'Embalagens adicionais':aba==='gerencial'?'Visão gerencial do produto':'Histórico de movimentações'}</h2>
     {aba==='identificacao'&&<div className="bp-fields">{fields(['marca','fabricante','grupo','subgrupo','ml'])}<label className="bp-field"><span>Quantidade por embalagem</span><input type="number" min={1} step={1} disabled={!editable||busy} value={String(draft.fardoQuantidade??1)} onChange={e=>change('fardoQuantidade',e.target.value)}/></label>{num(draft.fardoQuantidade)>1&&<label className="bp-field"><span>Unidade de embalagem</span>{!editable?<input readOnly value={String(selected?.unidadeEmbalagemSigla??'FD')}/>:<select disabled={busy} value={String(draft.unidadeEmbalagemId??'')} onChange={e=>change('unidadeEmbalagemId',e.target.value)}><option value="">Selecione...</option>{unidades.filter(u=>u.tipo==='EMBALAGEM'&&(u.ativo||u.id===selected?.unidadeEmbalagemId)).map(u=><option key={u.id} value={u.id} disabled={!u.ativo}>{u.sigla} — {u.descricao}{u.ativo?'':' (inativa)'}</option>)}</select>}</label>}{fields(['retornavel','descricaoComplementar'])}</div>}
     {aba==='identificacao'&&<><h2>Identificação fiscal</h2><div className="bp-fields">{fields(['ncm','cest'])}</div><p className="bp-note">Campos opcionais. Confira a classificação fiscal com a documentação do produto ou seu contador.</p></>}
     {aba==='comercial'&&<div className="bp-fields">{fields(['precoCusto','precoVendaVarejo','precoVendaAtacado','qtdAtacadoMinima'])}<label className="bp-field"><span>Acréscimo sobre custo (%)</span><input type="number" step=".01" min="-100" disabled={!editable||busy||num(draft.precoCusto)<=0} value={num(draft.precoCusto)>0?((num(draft.precoVendaVarejo)/num(draft.precoCusto)-1)*100).toFixed(2):''} onChange={e=>{const n=Number(e.target.value);if(Number.isFinite(n))change('precoVendaVarejo',String(Math.max(0,Math.round(num(draft.precoCusto)*(1+n/100)*100)/100)));}}/></label></div>}
     {aba==='estoque'&&<><div className="bp-fields">{fields(['estoqueAtual','estoqueMinimo'])}</div>{selected&&<p className="bp-note">Para alterar o saldo, use Movimentações de estoque.</p>}{lotesAtivos&&(selected?<LotesFichaProduto key={String(selected.id)} produtoId={String(selected.id)} unidade={String(selected.unidadeMedida??'UN')} multiDepositos={hasModule(modules,'MULTI_DEPOSITOS')}/>:<p className="bp-note">Salve o produto para consultar seus lotes.</p>)}</>}
     {aba==='embalagens'&&canManage&&selected&&<EmbalagensProduto key={String(selected.id)} produtoId={String(selected.id)} estoque={num(selected.estoqueAtual)} custo={num(selected.precoCusto)} editable={editable&&!busy}/>}
     {aba==='precos'&&canManage&&selected&&<HistoricoPrecosProduto key={String(selected.id)+'-'+String(selected.atualizadoEm??'')} produtoId={String(selected.id)}/>}
+    {aba==='gerencial'&&fichaAtiva&&selected&&<FichaGerencialProduto key={String(user?.id)+'-'+String(selected.id)} produtoId={String(selected.id)} comprasAtivas={comprasFicha} varejoAtivo={varejoFicha}/>}
     {aba==='historico'&&<div className="bp-lotes"><Notice message={historyError}/>{historyLoading?<p className="bp-note">Carregando histórico...</p>:<><table><thead><tr><th>Data</th><th>Movimento</th><th>Qtd.</th><th>Motivo</th></tr></thead><tbody>{history.map(m=><tr key={String(m.id)}><td>{dataBR(m.criadoEm)}</td><td>{show(m.tipo).replaceAll('_',' ')}</td><td>{show(m.quantidade)}</td><td>{show(m.motivo)}</td></tr>)}</tbody></table>{!history.length&&!historyError&&<p className="bp-note">Nenhuma movimentação manual registrada.</p>}</>}</div>}
    </section>
    <section className="bp-panel bp-detail"><h2>Resumo do produto</h2><div className="bp-summary-grid">{[{n:'Custo',v:dinheiro(draft.precoCusto),c:'red'},{n:'Varejo',v:dinheiro(draft.precoVendaVarejo),c:'mint'},{n:'Atacado',v:draft.precoVendaAtacado===''?'—':dinheiro(draft.precoVendaAtacado),c:'blue'},{n:'Margem sobre venda',v:percent(margem(draft)),c:'amber'},{n:'Qtd. por embalagem',v:show(draft.fardoQuantidade)+' '+String(unidades.find(u=>u.id===draft.unidadeMedidaId)?.sigla??draft.unidadeMedida??'UN'),c:'blue'},{n:'Estoque físico total',v:show(draft.estoqueAtual)+' '+String(unidades.find(u=>u.id===draft.unidadeMedidaId)?.sigla??draft.unidadeMedida??'UN'),c:'mint'},{n:'Estoque mínimo',v:show(draft.estoqueMinimo)+' '+String(unidades.find(u=>u.id===draft.unidadeMedidaId)?.sigla??draft.unidadeMedida??'UN'),c:'amber'},...(num(draft.fardoQuantidade)>1?[{n:'Embalagens completas',v:String(Math.floor(num(draft.estoqueAtual)/num(draft.fardoQuantidade))),c:'blue'}]:[])].map(k=><div key={k.n} className="bp-mini"><span className={'bp-mini-icon '+k.c}><Package size={19}/></span><div><small>{k.n}</small><strong>{k.v}</strong></div></div>)}</div></section>
