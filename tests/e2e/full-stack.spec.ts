@@ -1121,6 +1121,55 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(reciboPack.getByRole('button',{name:'Imprimir comprovante não fiscal',exact:true})).toBeEnabled();
   await expect(reciboPack.locator('.print-area').getByText(/2× Cerveja Teste Playwright 350ml · Caixa QA/)).toHaveCount(1);
   await expect(reciboPack.locator('.bf-receipt-print')).toBeHidden();
+  // P07: exercise the actual isolated printing pipeline, replacing only the
+  // native print dialog (unavailable in headless Chromium). Preserve the
+  // generated document before simulating the browser's afterprint event.
+  const perfilResponse=await request.get(API+'/configuracoes/impressao',{headers:packageHeaders});
+  expect(perfilResponse.status()).toBe(200);
+  const perfilVenda=(await perfilResponse.json()).perfis.venda;
+  const areaImpressao=(perfilVenda.orientacao==='PAISAGEM'&&perfilVenda.altura!==null?perfilVenda.altura:perfilVenda.largura)-perfilVenda.esquerda-perfilVenda.direita;
+  await a.evaluate(()=>{
+    const root=document.documentElement;
+    root.removeAttribute('data-qa-print');
+    const observer=new MutationObserver(()=>{
+      const frame=document.querySelector<HTMLIFrameElement>('iframe[title="Impressão Bebfy"]');
+      const win=frame?.contentWindow;
+      if(!frame||!win)return;
+      observer.disconnect();
+      win.print=()=>{
+        const doc=frame.contentDocument!;
+        root.setAttribute('data-qa-print',JSON.stringify({
+          title:doc.title,lang:doc.documentElement.lang,text:doc.body.textContent??'',
+          css:doc.querySelector('style')?.textContent??'',
+          receipts:doc.querySelectorAll('main .print-area').length,
+          controls:doc.querySelectorAll('button,input,select,textarea,script,iframe,object,embed').length,
+          operatorFields:doc.querySelectorAll('[data-print-option="operador"]').length,
+          addressFields:doc.querySelectorAll('[data-print-option="endereco"]').length,
+          footerFields:doc.querySelectorAll('[data-print-option="rodape"],[data-print-brand-footer]').length
+        }));
+        win.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    observer.observe(document.body,{childList:true});
+  });
+  await reciboPack.getByRole('button',{name:'Imprimir comprovante não fiscal',exact:true}).click();
+  await expect(a.locator('html')).toHaveAttribute('data-qa-print',/COMPROVANTE NÃO FISCAL/i);
+  const impresso=JSON.parse((await a.locator('html').getAttribute('data-qa-print'))!);
+  expect(impresso.lang).toBe('pt-BR');
+  expect(impresso.title).toContain('Comprovante de venda não fiscal');
+  expect(impresso.receipts).toBe(1);
+  expect(impresso.controls).toBe(0);
+  expect(impresso.text).toContain('2× Cerveja Teste Playwright 350ml · Caixa QA');
+  expect(impresso.text).toContain('62,50');
+  expect(impresso.css).toContain('body{width:'+areaImpressao+'mm;');
+  expect(impresso.css).toContain('margin:'+perfilVenda.superior+'mm '+perfilVenda.direita+'mm '+perfilVenda.inferior+'mm '+perfilVenda.esquerda+'mm');
+  if(!perfilVenda.operador)expect(impresso.operatorFields).toBe(0);
+  if(!perfilVenda.endereco)expect(impresso.addressFields).toBe(0);
+  if(!perfilVenda.rodape)expect(impresso.footerFields).toBe(0);
+  await expect(a.locator('iframe[title="Impressão Bebfy"]')).toHaveCount(0);
+  await expect(reciboPack.locator('.bf-receipt-print')).toBeHidden();
+  await a.evaluate(()=>document.documentElement.removeAttribute('data-qa-print'));
+
   const receiptPackResponse=await request.get(API+'/vendas/'+vendaPackData.id+'/comprovante',{headers:packageHeaders});
   expect(receiptPackResponse.status()).toBe(200);
   expect((await receiptPackResponse.json()).itens).toEqual(expect.arrayContaining([
