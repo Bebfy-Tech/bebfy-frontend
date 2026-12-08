@@ -758,13 +758,23 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       const acUrl=vr+'/acompanhamentos/'+acompanhamento.id;
       await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Contato telefônico QA Browser');
       await posseDlg.getByLabel('Canal de contato',{exact:true}).selectOption('TELEFONE');
+      // Wait for the actual event response and the rendered history, not the editable textarea.
+      const respostaCONTATO=a.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith(acUrl+'/eventos'));
       await posseDlg.getByRole('button',{name:'Registrar evento',exact:true}).click();
-      await expect(posseDlg.getByText('Contato telefônico QA Browser',{exact:true})).toBeVisible();
+      const eventoCONTATO=await respostaCONTATO;
+      expect(eventoCONTATO.status(),await eventoCONTATO.text()).toBe(201);
+      expect(await eventoCONTATO.json()).toMatchObject({status:'ABERTO',revisao:1});
+      await expect(posseDlg.locator('.rg-evento').filter({hasText:'Contato telefônico QA Browser'})).toBeVisible();
       await posseDlg.getByLabel('Tipo de registro',{exact:true}).selectOption('REAGENDAMENTO');
       await posseDlg.getByLabel('Novo prazo',{exact:true}).fill('2099-12-15');
       await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Novo prazo combinado QA Browser');
+      // Wait for the actual event response and the rendered history, not the editable textarea.
+      const respostaREAGENDAMENTO=a.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith(acUrl+'/eventos'));
       await posseDlg.getByRole('button',{name:'Registrar evento',exact:true}).click();
-      await expect(posseDlg.getByText('Novo prazo combinado QA Browser',{exact:true})).toBeVisible();
+      const eventoREAGENDAMENTO=await respostaREAGENDAMENTO;
+      expect(eventoREAGENDAMENTO.status(),await eventoREAGENDAMENTO.text()).toBe(201);
+      expect(await eventoREAGENDAMENTO.json()).toMatchObject({status:'ABERTO',revisao:2});
+      await expect(posseDlg.locator('.rg-evento').filter({hasText:'Novo prazo combinado QA Browser'})).toBeVisible();
       await posseDlg.getByLabel('Tipo de registro',{exact:true}).selectOption('RESOLUCAO');
       await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Conferência de retorno QA Browser');
       await expect(posseDlg.getByRole('button',{name:'Registrar evento',exact:true})).toBeDisabled();
@@ -780,8 +790,15 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       await posseDlg.getByLabel('Tipo de registro',{exact:true}).selectOption('RESOLUCAO');
       await posseDlg.getByLabel('Observação do contato ou evento',{exact:true}).fill('Retorno físico confirmado QA Browser');
       a.once('dialog',d=>d.accept());
+      // Wait for the actual event response and the rendered history, not the editable textarea.
+      const respostaRESOLUCAO=a.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith(acUrl+'/eventos'));
       await posseDlg.getByRole('button',{name:'Registrar evento',exact:true}).click();
-      await expect(posseDlg.getByText('Retorno físico confirmado QA Browser',{exact:true})).toBeVisible();
+      const eventoRESOLUCAO=await respostaRESOLUCAO;
+      expect(eventoRESOLUCAO.status(),await eventoRESOLUCAO.text()).toBe(201);
+      expect(await eventoRESOLUCAO.json()).toMatchObject({status:'RESOLVIDO',revisao:3});
+      await expect(posseDlg.locator('.rg-evento').filter({hasText:'Retorno físico confirmado QA Browser'})).toBeVisible();
+      await expect(posseDlg.locator('.vc-balance')).toContainText('Resolvido');
+      await expect(posseDlg.getByRole('button',{name:'Registrar evento',exact:true})).toHaveCount(0);
       const resolvido=await get(acUrl);
       expect(resolvido.acompanhamento.status).toBe('RESOLVIDO');expect(resolvido.saldoAtual).toBe(0);expect(resolvido.historico.total).toBe(4);
       await a.setViewportSize({width:1440,height:900});
