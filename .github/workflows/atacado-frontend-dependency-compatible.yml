@@ -1,0 +1,44 @@
+name: Atacado frontend - Compatible dependency remediation
+on:
+  push:
+    branches: [refactor/atacado-frontend]
+    paths:
+      - '.github/workflows/atacado-frontend-dependency-compatible.yml'
+      - 'scripts/trial-compatible-dependencies.mjs'
+      - 'scripts/review-dependency-candidate.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatible:
+    if: github.ref == 'refs/heads/refactor/atacado-frontend'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve compatible security updates
+        run: |
+          node scripts/trial-compatible-dependencies.mjs before
+          npm audit fix --package-lock-only --ignore-scripts --no-force || test "$?" -eq 1
+          git diff --exit-code -- package.json
+          node scripts/review-dependency-candidate.mjs
+          node scripts/trial-compatible-dependencies.mjs after
+      - name: Validate installation and build
+        run: |
+          npm ci
+          npm run build
+          git diff --exit-code -- package.json
+          node scripts/review-dependency-candidate.mjs
+          git hash-object package-lock.json
+      - name: Preserve candidate lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: compatible-frontend-atacado-lockfile
+          path: package-lock.json
+          retention-days: 7
+          if-no-files-found: error
