@@ -13,7 +13,8 @@ const Context=createContext<Marca>(fallback);
 // Separate public client: never send a tenant JWT or administrative credentials to the branding endpoint.
 const publico=axios.create({baseURL:import.meta.env.VITE_API_URL||'http://localhost:3000',timeout:10000});
 const hex=(v:unknown):v is string=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
-function visualValido(v:IdentidadePublica){
+function visualValido(v:IdentidadePublica,slug:string){
+ if(!v||(v.slug!==slug&&v.subdominio!==slug))return false;
  if(!v||!Number.isSafeInteger(v.empresaId)||typeof v.nomeFantasia!=='string'||!hex(v.corPrincipal)||!hex(v.corSecundaria)||!['CLARO','ESCURO'].includes(v.tema))return false;
  if(v.aparencia){for(const k of ['escuro','claro'] as const){const p=v.aparencia[k];if(!p||!['fundo','menu','painel','campo','texto','textoSecundario','borda'].every(x=>hex(p[x as keyof typeof p])))return false;}}
  return true;
@@ -24,7 +25,7 @@ export function TenantBrandProvider({slug,children}:{slug:string;children:ReactN
   let alive=true,controller:AbortController|undefined,loading=false,last=0;
   const consultar=async()=>{if(loading||Date.now()-last<4000)return;loading=true;last=Date.now();controller=new AbortController();try{
    const {data:d}=await publico.get<IdentidadePublica>('/identidade-visual',{headers:{'x-tenant':slug},signal:controller.signal});
-   if(alive)setData(visualValido(d)?d:null);
+   if(alive)setData(visualValido(d,slug)?d:null);
   }catch(e){if(alive&&axios.isAxiosError(e)&&(e.response?.status===404||e.response?.status===403))setData(null);}
   finally{loading=false;}};
   void consultar();const focus=()=>{if(!document.hidden)void consultar()};

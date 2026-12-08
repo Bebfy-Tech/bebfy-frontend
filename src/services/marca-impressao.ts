@@ -26,6 +26,7 @@ export function aplicarMarcaDocumento(root:HTMLElement,marca:MarcaDocumento|null
   Object.assign(img.style,{display:'block',width:Math.min(largura,largura<100?32:55)+'mm',maxWidth:'100%',maxHeight:'25mm',objectFit:'contain',margin:marca.alinhamento==='ESQUERDA'?'0 auto 3mm 0':'0 auto 3mm'});
   (header??root).prepend(img);
  }
+ root.querySelectorAll('[data-print-brand-footer]').forEach(x=>x.remove());
  if(rodape&&marca.rodape){
   const p=doc.createElement('p');p.setAttribute('data-print-brand-footer','true');p.textContent=marca.rodape;p.style.textAlign=marca.alinhamento==='ESQUERDA'?'left':'center';p.style.marginTop='4mm';p.style.whiteSpace='pre-wrap';root.appendChild(p);
  }

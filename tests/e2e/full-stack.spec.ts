@@ -1777,3 +1777,24 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
     expect((await request.get(API+'/produtos',{headers})).status()).toBe(200);
   });
 });
+
+// Browser-only fixtures: no administrative actions or writes to a company/database.
+test('marca pública corresponde ao endereço e não permanece ao trocar de distribuidora',async({page})=>{
+ const base={empresaId:1,nomeFantasia:'Marca QA A',slug:'marca-qa-a',subdominio:'apelido-qa-a',corPrincipal:'#123ABC',corSecundaria:'#FFCC00',tema:'CLARO',logoBase64:null,usarLogoImpressao:false,aparencia:null,ativos:{}};
+ await page.route('**/identidade-visual',async route=>{
+  const slug=route.request().headers()['x-tenant'];
+  const data=slug==='marca-qa-b'?{...base,empresaId:2,slug:'marca-qa-b',subdominio:null,nomeFantasia:'Marca QA B',corPrincipal:'#445566',tema:'ESCURO'}:base;
+  await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'x-tenant'},body:JSON.stringify(data)});
+ });
+ await page.goto('/apelido-qa-a');
+ await expect(page.getByRole('heading',{name:'Entrar · Marca QA A',exact:true})).toBeVisible();
+ await expect(page.locator('[data-tenant-brand="light"]')).toHaveCount(1);
+ await page.goto('/marca-qa-b');
+ await expect(page.getByRole('heading',{name:'Entrar · Marca QA B',exact:true})).toBeVisible();
+ await expect(page.locator('[data-tenant-brand="dark"]')).toHaveCount(1);
+ await expect(page.getByText('Marca QA A',{exact:true})).toHaveCount(0);
+ const received=page.waitForResponse(r=>r.url().endsWith('/identidade-visual')&&r.request().method()==='GET');
+ await page.goto('/marca-qa-invalida');await received;
+ await expect(page.getByRole('heading',{name:'Entrar no Bebfy',exact:true})).toBeVisible();
+ await expect(page.locator('[data-tenant-brand]')).toHaveCount(0);
+});
