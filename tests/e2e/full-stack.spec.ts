@@ -1012,6 +1012,34 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(linhaFicha).toContainText('15/10/2027');
   await expect(linhaFicha).toContainText('12');
   await expect(linhaFicha).toContainText('Não informado');
+  // UX01: compare the management card with its real tenant-scoped API.
+  const gerencialResponse=await request.get(API+'/produtos/'+loteFicha.produtoId+'/ficha-gerencial',{headers:{'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior}});
+  expect(gerencialResponse.status(),await gerencialResponse.text()).toBe(200);
+  const gerencial=await gerencialResponse.json() as {periodo:{dias:number};compras:{total:number;itens:{id:number}[]}|null;varejo:{linhas:number;unidadesEstoqueConhecidas:number}|null};
+  expect(gerencial.periodo.dias).toBe(30);
+  expect(Boolean(gerencial.compras||gerencial.varejo)).toBe(true);
+  await a.getByRole('button',{name:'Ficha gerencial',exact:true}).click();
+  const fichaGerencial=a.getByRole('region',{name:'Ficha gerencial do produto'});
+  await expect(fichaGerencial).toBeVisible();
+  if(gerencial.compras){
+    await expect(fichaGerencial.getByText(gerencial.compras.total+' registro(s) válido(s).',{exact:false})).toBeVisible();
+    if(gerencial.compras.itens.length){
+      await expect(fichaGerencial.getByRole('table',{name:'Recebimentos do produto'}).locator('tbody tr')).toHaveCount(gerencial.compras.itens.length);
+    }else{
+      await expect(fichaGerencial.getByText('Nenhum recebimento de compra válido encontrado.')).toBeVisible();
+    }
+  }
+  if(gerencial.varejo){
+    await expect(fichaGerencial.getByRole('heading',{name:'Desempenho do varejo'})).toBeVisible();
+    await expect(fichaGerencial.locator('.bp-mini').filter({hasText:'Unidades de estoque conhecidas'}).locator('strong')).toHaveText(gerencial.varejo.unidadesEstoqueConhecidas.toLocaleString('pt-BR'));
+  }
+  await expect(fichaGerencial.getByRole('button',{name:'Atualizar ficha'})).toBeEnabled();
+  await a.setViewportSize({width:393,height:851});
+  await expect(fichaGerencial).toBeVisible();
+  const larguraFicha=await a.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  expect(larguraFicha.scroll).toBeLessThanOrEqual(larguraFicha.viewport+4);
+  await testInfo.attach('ux01-ficha-gerencial-mobile',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:1440,height:900});
   // Real manual inventory adjustment must persist a tenant-scoped movement
   // AND update the product stock atomically.
   const stockBeforeResponse = await request.get(API+'/produtos', {
