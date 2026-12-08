@@ -981,6 +981,20 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   expect((await lotResponse.json() as Array<{numeroLote:string}>)
     .some(l=>l.numeroLote==='LOTE-QA-2026')).toBe(true);
 
+  // The same lot is available from its own product card, without navigating to the lot registry.
+  const loteFicha=(await lotResponse.json() as Array<{numeroLote:string;produtoId:number;produto:{nome:string}}>).find(l=>l.numeroLote==='LOTE-QA-2026')!;
+  const consultaFicha=await request.get(API+'/lotes/produto/'+loteFicha.produtoId,{headers:{'x-tenant':SLUG,Authorization:'Bearer '+tokenAnterior}});
+  expect(consultaFicha.status()).toBe(200);
+  expect(await consultaFicha.json()).toEqual(expect.arrayContaining([expect.objectContaining({numeroLote:'LOTE-QA-2026',quantidade:12,fornecedor:null})]));
+  await a.goto('/'+SLUG+'/produtos');
+  await a.getByRole('textbox',{name:'Buscar produtos'}).fill(loteFicha.produto.nome);
+  await a.getByRole('button',{name:'Abrir '+loteFicha.produto.nome,exact:true}).click();
+  await a.getByRole('button',{name:'Estoque',exact:true}).click();
+  const tabelaFicha=a.getByRole('table',{name:'Lotes do produto'});
+  const linhaFicha=tabelaFicha.getByRole('row').filter({hasText:'LOTE-QA-2026'});
+  await expect(linhaFicha).toContainText('15/10/2027');
+  await expect(linhaFicha).toContainText('12');
+  await expect(linhaFicha).toContainText('Não informado');
   // Real manual inventory adjustment must persist a tenant-scoped movement
   // AND update the product stock atomically.
   const stockBeforeResponse = await request.get(API+'/produtos', {

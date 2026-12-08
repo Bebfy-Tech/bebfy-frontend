@@ -102,3 +102,15 @@
 
 /* Histórico comercial integrado à ficha de produto. */
 .bp-price-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.bp-price-rows{display:grid;gap:8px;max-height:365px;overflow:auto}.bp-price-row{border:1px solid #343d46;border-radius:8px;padding:10px;display:grid;gap:5px;overflow-wrap:anywhere}.bp-price-values{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-variant-numeric:tabular-nums}.bp-price-values strong{color:#32dca0}.bp-price-row small,.bp-price-count{font-size:12px;color:#aab7c3}.bp-price-count{margin:8px 0}.bp-price-history>.bp-price-tools:last-child{margin-top:10px}.bp-tabs{flex-wrap:wrap}
+
+/* Product stock card: use the full panel for the lot table and avoid page-width overflow. */
+.bp-ficha-estoque{grid-template-columns:minmax(0,1fr);}
+.bp-ficha-estoque>.bp-panel{min-width:0;}
+.bp-lotes-ficha{min-width:0;padding:12px 16px;display:grid;gap:10px;}
+.bp-lotes-ficha .bp-lotes-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;}
+.bp-lotes-ficha .bp-lotes-toolbar h3{margin:0;font-size:15px;font-weight:800;}
+.bp-lotes-ficha .bp-lotes-toolbar select{max-width:100%;}
+.bp-lotes-ficha .bp-table-wrap{max-width:100%;overflow:auto;}
+.bp-lotes-ficha table{min-width:680px;width:100%;}
+.bp-lotes-ficha td{overflow-wrap:anywhere;}
+.bp-lotes-ficha .bp-pagination{flex-wrap:wrap;gap:8px;}
