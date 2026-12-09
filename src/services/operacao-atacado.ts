@@ -7,7 +7,7 @@ export type ModalidadeOperacional='ENTREGA'|'RETIRADA';
 export type FiltroPreparacao=FaseOperacional|'TODOS'|'PRONTO'|'VENCIDOS';
 export type FiltroModalidade=ModalidadeOperacional|'TODAS';
 export type FilaPreparacao=Pagina<PedidoOperacional>&{contagens?:Record<FiltroPreparacao,number>};
-export type PedidoOperacional={horarioRetiradaSolicitado?:string|null;vagaConfirmada?:boolean;modalidade:ModalidadeOperacional;retiradaRecebedor:string|null;id:string;revisao:number;faseOperacional:FaseOperacional;reservaAte:string|null;depositoId:string;clienteNome:string;criadoEm:string;separadorId:string|null;conferenteId:string|null;carregamentoEm:string|null;carregamentoPor:string|null;expedidoEm:string|null;expedidoPor:string|null;itens:LinhaOperacional[]};
+export type PedidoOperacional={conferenciaIndividualPermitida?:boolean;horarioRetiradaSolicitado?:string|null;vagaConfirmada?:boolean;modalidade:ModalidadeOperacional;retiradaRecebedor:string|null;id:string;revisao:number;faseOperacional:FaseOperacional;reservaAte:string|null;depositoId:string;clienteNome:string;criadoEm:string;separadorId:string|null;conferenteId:string|null;carregamentoEm:string|null;carregamentoPor:string|null;expedidoEm:string|null;expedidoPor:string|null;itens:LinhaOperacional[]};
 export type LoteSugerido={loteId:number;numeroLote:string|null;dataVencimento:string|null;quantidade:number};
 export type ItemExpedicao={id:string;produtoId:number;produtoNome:string;embalagemNome:string;unidades:number;conferidas:number;lotesSugeridos:LoteSugerido[];semLote:number};
 export type LinhaCarga={itemId:string;loteId:number|null;quantidade:number};
@@ -20,5 +20,5 @@ export const operacaoApi={
  retirar:(p:PreviaExpedicao,recebedor:string,codigo:string)=>api.post('/atacado/operacao/'+encodeURIComponent(p.id)+'/retirada',{revisao:p.revisao,recebedor,confirmacaoPresencial:true,codigo}).then(r=>r.data),
  previaExpedicao:(id:string)=>api.get<PreviaExpedicao>('/atacado/operacao/'+encodeURIComponent(id)+'/expedicao').then(r=>r.data),
  fila:(pagina=1,fase:FiltroPreparacao='TODOS',modalidade:FiltroModalidade='TODAS')=>api.get<FilaPreparacao>('/atacado/operacao',{params:{pagina,fase,modalidade}}).then(r=>r.data),
- agir:(p:PedidoOperacional,acao:AcaoOperacional,extra:{linhas?:{id:string;quantidade:number}[];motivo?:string}={})=>api.post<{id:string;faseOperacional:FaseOperacional;revisao:number}>('/atacado/operacao/'+encodeURIComponent(p.id)+'/acao',{revisao:p.revisao,acao,...extra}).then(r=>r.data)
+ agir:(p:PedidoOperacional,acao:AcaoOperacional,extra:{linhas?:{id:string;quantidade:number}[];motivo?:string;confirmacaoIndividual?:true}={})=>api.post<{id:string;faseOperacional:FaseOperacional;revisao:number}>('/atacado/operacao/'+encodeURIComponent(p.id)+'/acao',{revisao:p.revisao,acao,...extra}).then(r=>r.data)
 };
