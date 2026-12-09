@@ -8,16 +8,19 @@ export type CategoriaLoja={id:string;nome:string};
 export type ProdutoLoja={id:number;nome:string;marca:string|null;unidadeMedida:string;portalDescricao:string|null;portalDestaque:boolean;categoria:CategoriaLoja|null;temFoto:boolean;disponibilidade:Disponibilidade;embalagens:{id:string;nome:string;fatorConversao:number;disponibilidade:Disponibilidade}[];faixas:{minimoUnidades:number;precoUnitario:string}[]};
 export type CatalogoLoja=Pagina<ProdutoLoja>&{pedidoMinimo:string;aviso:string};
 export type VisualLoja={marca:EstudioPortal['marca'];configuracao:ConfigPortal};
-export type ContaLoja={id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;perfil:{cliente:{nome:string};pedidoMinimo:string;prazoDias:number}};
+export type ContaLoja={revisao:number;id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;perfil:{cliente:{nome:string};pedidoMinimo:string;prazoDias:number}};
 export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string;pedidoMinimo:string;minimoAtingido:boolean;aviso:string;itens:{produtoId:number;embalagemId:string|null;quantidade:number;situacao:'COTADO'|'INDISPONIVEL';nome?:string;embalagemNome?:string;total?:string}[]};
-export type PedidoLoja={id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
+export type PedidoLoja={revisao:number;id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
 export type DetalheLoja=PedidoLoja&{enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
 export type FinanceiroLoja={credito:{autorizado:boolean;modalidade:string;limite:string|null;disponivel:string|null;prazoDias:number};pendencias:{titulos:string;vencidos:string;fiado:string;comprometido:string};aviso:string};
 export type LinhaCarrinho={produtoId:number;embalagemId:string|null;quantidade:number};
 export type FinalizacaoLoja={revisao:number;enderecoId:string;pagamento:'AVISTA'|'PRAZO';observacao:string|null};
 export type RevisaoLoja={revisao:number;confirmacao:string;itens:CarrinhoLoja['itens'];total:string;endereco:{id:string;nome:string;endereco:string};pagamento:'AVISTA'|'PRAZO';observacao:string|null;aviso:string};
 export type EnvioLoja={id:string;status:string;total:string;repetido:boolean};
-export type EnderecosLoja={itens:{id:string;nome:string;endereco:string}[]};
+export type EnderecoLoja={id:string;nome:string;endereco:string};
+export type EnderecosLoja={revisao:number;itens:EnderecoLoja[]};
+export type DadosEnderecoLoja={revisao:number;nome:string;cep:string;logradouro:string;numero:string;complemento:string;bairro:string;cidade:string;uf:string};
+export type RecompraLoja=Omit<CarrinhoLoja,'revisao'>&{revisaoCarrinho:number;carrinhoPossuiItens:boolean};
 // Independent client. No ERP/SaaS interceptors, persistent token, or cookies.
 const http=axios.create({baseURL:import.meta.env.VITE_API_URL||'http://localhost:3000',timeout:20000,withCredentials:false});
 const base='/atacado/portal-b2b/loja';
@@ -38,7 +41,12 @@ export function portalLoja(slug:string,token?:string){
   enviar:(d:FinalizacaoLoja,chave:string,confirmacao:string)=>http.post<EnvioLoja>(base+'/carrinho/enviar',{...d,chave,confirmacao},{headers}).then(r=>r.data),
   pedidos:(pagina:number,signal?:AbortSignal)=>get<Pagina<PedidoLoja>>('/pedidos',signal,{pagina,limite:20}),
   pedido:(id:string,signal?:AbortSignal)=>get<DetalheLoja>('/pedidos/'+encodeURIComponent(id),signal),
+  cancelarPedido:(id:string,revisao:number,motivo:string)=>http.patch<{id:string;status:string;revisao:number}>(base+'/pedidos/'+encodeURIComponent(id)+'/cancelar',{revisao,motivo},{headers}).then(r=>r.data),
+  recompra:(id:string,signal?:AbortSignal)=>get<RecompraLoja>('/pedidos/'+encodeURIComponent(id)+'/recompra',signal),
   conta:(signal?:AbortSignal)=>get<ContaLoja>('/conta',signal),
+  editarConta:(d:{revisao:number;nome:string;telefone:string|null})=>http.patch(base+'/conta',d,{headers}).then(r=>r.data),
+  salvarEndereco:(d:DadosEnderecoLoja,id?:string)=> (id?http.patch(base+'/enderecos/'+encodeURIComponent(id),d,{headers}):http.post(base+'/enderecos',d,{headers})).then(r=>r.data),
+  inativarEndereco:(id:string,revisao:number)=>http.patch(base+'/enderecos/'+encodeURIComponent(id)+'/inativar',{revisao},{headers}).then(r=>r.data),
   enderecos:(signal?:AbortSignal)=>get<EnderecosLoja>('/enderecos',signal),
   financeiro:(signal?:AbortSignal)=>get<FinanceiroLoja>('/financeiro',signal)
  };
