@@ -146,6 +146,24 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await supplierForm.getByLabel('Endereço completo').fill('Rua QA, 123');
   await supplierForm.getByRole('button', { name: 'Salvar fornecedor' }).click();
   await expect(a.getByRole('heading', {name: 'Distribuidora Fornecedor QA',exact: true})).toBeVisible();
+  const fornecedorTabs=a.getByRole('navigation',{name:'Ficha do fornecedor'});
+  await expect(fornecedorTabs.getByRole('button')).toHaveCount(4);
+  await expect(fornecedorTabs.getByRole('button',{name:'Geral',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(a.getByRole('heading',{name:'Identificação',exact:true})).toBeVisible();
+  await expect(a.getByRole('heading',{name:'Contato e endereço',exact:true})).toBeVisible();
+  await expect(a.locator('.fo-ficha-fields').filter({hasText:'Inscrição estadual'})).toContainText('IE-TESTE-001');
+  await expect(a.locator('.fo-ficha-fields').filter({hasText:'Endereço completo'})).toContainText('Rua QA, 123');
+  await fornecedorTabs.getByRole('button',{name:'Compras',exact:true}).click();
+  await expect(a.getByRole('heading',{name:'Pedidos de compra',exact:true})).toBeVisible();
+  await fornecedorTabs.getByRole('button',{name:'Financeiro',exact:true}).click();
+  await expect(a.getByRole('heading',{name:'Contas a pagar',exact:true})).toBeVisible();
+  await fornecedorTabs.getByRole('button',{name:'Geral',exact:true}).click();
+  await testInfo.attach('ux03-fornecedor-desktop',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:393,height:851});
+  const fornecedorWidth=await a.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  expect(fornecedorWidth.scroll).toBeLessThanOrEqual(fornecedorWidth.viewport+4);
+  await testInfo.attach('ux03-fornecedor-mobile',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:1440,height:900});
   await a.getByRole('button', {name: 'Fornecedores / Ficha',exact: true}).click();
   await expect(a.getByRole('button', {name: 'Abrir Distribuidora Fornecedor QA', exact: true})).toBeVisible();
 
