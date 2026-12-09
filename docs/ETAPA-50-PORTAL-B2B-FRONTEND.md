@@ -1,0 +1,8 @@
+# Etapa 50 — integração administrativa do Portal B2B
+
+## 50.6a — central de compradores
+Tela real em /:tenant/portal-b2b (ERP, não login do comprador), com proteção PrivateRoute, ModuleRoute(PORTAL_B2B), cargo gestor e menu condicionado ao módulo efetivo. Serviço usa cliente HTTP do ERP e rotas reais GET compradores, PATCH aprovar, bloquear e financeiro. Pesquisa, filtro, paginação e resumo fornecidos pelo backend; aprovação seleciona perfil comercial existente via consulta paginada. Não cria cadastro duplicado; e-mail confirmado necessário. Alterações usam revisão otimista, confirmação, bloqueio durante envio e mensagem de erro. Troca de empresa/usuário desmonta o workspace; consultas abortadas não reaproveitam dados. Permissão financeira exige ação explícita.
+
+CI backend 48342361502 e 48342972195 aprovados antes da integração. Teste de navegador negativo verifica módulo pendente, ausência de menu, bloqueio de deep link e API 403. Não habilitar módulo para testar artificialmente; testes positivos integrados aguardam homologação segura. Nenhuma nova rota pública, nenhuma mudança de entitlement. A tela não está disponível aos clientes em produção.
+
+Pendências: integrar gestão de vitrine, estúdio de personalização e previews responsivos, portal comprador separado (sessão própria, sem credencial ERP), entrega de e-mails, convites/documentos, proteção contra abuso, revalidação transacional de sessão e módulo, regras de entrega/retirada/frete, estoque conjunto, devoluções/comprovantes, testes positivos e regressões. Não confundir prévias de conversa com implementação. Revisar responsividade e acessibilidade em homologação. Não executar migração real nem deploy.

@@ -319,6 +319,13 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     try{
       const ativos=(await get('/auth/modulos')).modulos;
       for(const m of habilitar)expect(ativos[m]).toBe(true);
+      // Portal B2B is still pending; do not activate a release flag or simulate access.
+      expect(ativos.PORTAL_B2B).not.toBe(true);
+      expect((await request.get(API+'/atacado/portal-b2b/admin/compradores',{headers})).status()).toBe(403);
+      await a.goto('/'+SLUG+'/portal-b2b');
+      await expect(a.getByRole('heading',{name:'Módulo não disponível',exact:true})).toBeVisible();
+      await expect(a.getByRole('link',{name:'Portal B2B',exact:true})).toHaveCount(0);
+      await expect(a.getByRole('heading',{name:'Compradores e acessos',exact:true})).toHaveCount(0);
       const produto=(await get(base+'/referencias/produtos')).find((x:any)=>x.nome==='Cerveja Teste Playwright 350ml');
       const cliente=(await get(base+'/referencias/clientes')).find((x:any)=>x.nome==='Cliente QA Playwright');
       const funcionario=(await get(base+'/referencias/funcionarios')).find((x:any)=>x.codigo===1);
