@@ -3,7 +3,7 @@ import {imprimirDocumento} from '../services/impressao';
 import {Printer} from 'lucide-react';
 import { CompraPrecoForm } from './CompraPrecoForm';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { ShoppingCart,Truck,ClipboardList,Package,Plus,Search,RefreshCcw,Eye,ArrowLeft,ChevronLeft,ChevronRight } from 'lucide-react';
+import { ShoppingCart,ClipboardList,Plus,Search,RefreshCcw,Eye,ArrowLeft,ChevronLeft,ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { hasModule } from '../services/moduleAccess';
