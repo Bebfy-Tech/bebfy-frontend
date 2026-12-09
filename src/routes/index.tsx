@@ -3,6 +3,7 @@ import { DepositosPage } from '../pages/DepositosPage';
 import { FuncionariosPage } from '../pages/FuncionariosPage';
 import { ComercialPage } from '../pages/ComercialPage';
 import { PortalB2BAdminPage } from '../pages/PortalB2BAdminPage';
+import { PortalB2BLoja } from '../pages/PortalB2BLoja';
 import { AcertosAtacadoPage } from '../pages/AcertosAtacadoPage';
 import { DevolucoesAtacadoPage } from '../pages/DevolucoesAtacadoPage';
 import { EntregasAtacadoPage } from '../pages/EntregasAtacadoPage';
@@ -61,6 +62,7 @@ export const AppRoutes = () => (
       </Route>
       <Route path="/:tenant" element={<TenantGate />}>
         <Route index element={<Login />} />
+        <Route path="loja" element={<PortalB2BLoja />} />
         <Route path="primeiro-acesso" element={<FirstAccess />} />
         <Route path="recuperar-senha" element={<RecuperarSenha />} />
         <Route element={<PrivateRoute />}>

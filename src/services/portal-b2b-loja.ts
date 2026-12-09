@@ -1,0 +1,38 @@
+import axios from 'axios';
+import type {Pagina} from './comercial';
+import type {EstudioPortal,ConfigPortal} from './portal-b2b-admin';
+import {validSlug} from './tenantUrls';
+export type SessaoLoja={token:string;expiraEm:string;comprador:{id:string;nome:string}};
+export type Disponibilidade='DISPONIVEL'|'INDISPONIVEL'|'SOB_CONSULTA';
+export type CategoriaLoja={id:string;nome:string};
+export type ProdutoLoja={id:number;nome:string;marca:string|null;unidadeMedida:string;portalDescricao:string|null;portalDestaque:boolean;categoria:CategoriaLoja|null;temFoto:boolean;disponibilidade:Disponibilidade;embalagens:{id:string;nome:string;fatorConversao:number;disponibilidade:Disponibilidade}[];faixas:{minimoUnidades:number;precoUnitario:string}[]};
+export type CatalogoLoja=Pagina<ProdutoLoja>&{pedidoMinimo:string;aviso:string};
+export type VisualLoja={marca:EstudioPortal['marca'];configuracao:ConfigPortal};
+export type ContaLoja={id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;perfil:{cliente:{nome:string};pedidoMinimo:string;prazoDias:number}};
+export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string;pedidoMinimo:string;minimoAtingido:boolean;aviso:string;itens:{produtoId:number;embalagemId:string|null;quantidade:number;situacao:'COTADO'|'INDISPONIVEL';nome?:string;embalagemNome?:string;total?:string}[]};
+export type PedidoLoja={id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
+export type DetalheLoja=PedidoLoja&{enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
+export type FinanceiroLoja={credito:{autorizado:boolean;modalidade:string;limite:string|null;disponivel:string|null;prazoDias:number};pendencias:{titulos:string;vencidos:string;fiado:string;comprometido:string};aviso:string};
+export type EnderecosLoja={itens:{id:string;nome:string;endereco:string}[]};
+// Independent client. No ERP/SaaS interceptors, persistent token, or cookies.
+const http=axios.create({baseURL:import.meta.env.VITE_API_URL||'http://localhost:3000',timeout:20000,withCredentials:false});
+const base='/atacado/portal-b2b/loja';
+export function portalLoja(slug:string,token?:string){
+ if(!validSlug(slug))throw new Error('Endereço de loja inválido.');
+ const headers={'x-tenant':slug,...(token?{Authorization:'Bearer '+token}:{})};
+ const get=<T>(p:string,signal?:AbortSignal,params?:object)=>http.get<T>(base+p,{headers,signal,params}).then(r=>r.data);
+ return {
+  login:(email:string,senha:string,signal?:AbortSignal)=>http.post<SessaoLoja>(base+'/login',{email,senha},{headers,signal}).then(r=>r.data),
+  logout:()=>http.post(base+'/logout',{}, {headers}).then(r=>r.data),
+  visual:(signal?:AbortSignal)=>get<VisualLoja>('/visual',signal),
+  catalogo:(pagina:number,q:string,categoriaId:string,signal?:AbortSignal)=>get<CatalogoLoja>('/catalogo',signal,{pagina,limite:12,q,categoriaId}),
+  categorias:(pagina:number,signal?:AbortSignal)=>get<Pagina<CategoriaLoja>>('/categorias',signal,{pagina,limite:30}),
+  foto:(id:number,signal?:AbortSignal)=>http.get<Blob>(base+'/catalogo/'+id+'/foto',{headers,signal,responseType:'blob'}).then(r=>r.data),
+  carrinho:(signal?:AbortSignal)=>get<CarrinhoLoja>('/carrinho',signal),
+  pedidos:(pagina:number,signal?:AbortSignal)=>get<Pagina<PedidoLoja>>('/pedidos',signal,{pagina,limite:20}),
+  pedido:(id:string,signal?:AbortSignal)=>get<DetalheLoja>('/pedidos/'+encodeURIComponent(id),signal),
+  conta:(signal?:AbortSignal)=>get<ContaLoja>('/conta',signal),
+  enderecos:(signal?:AbortSignal)=>get<EnderecosLoja>('/enderecos',signal),
+  financeiro:(signal?:AbortSignal)=>get<FinanceiroLoja>('/financeiro',signal)
+ };
+}
