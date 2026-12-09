@@ -1134,6 +1134,28 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await employeeForm.getByLabel('Configurar acesso logo após salvar').uncheck();
   await employeeForm.getByRole('button', { name: 'Salvar funcionário' }).click();
   await expect(a.locator('table').getByText('Operador Cadastro QA')).toBeVisible();
+  await a.getByRole('button',{name:'Consultar Operador Cadastro QA',exact:true}).click();
+  const fichaFuncionario=a.getByRole('dialog',{name:'Ficha · Operador Cadastro QA'});
+  const tabsFuncionario=fichaFuncionario.getByRole('navigation',{name:'Ficha do funcionário'});
+  await expect(tabsFuncionario.getByRole('button')).toHaveCount(4);
+  await expect(tabsFuncionario.getByRole('button',{name:'Geral',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(fichaFuncionario.getByText('Dados cadastrais',{exact:true})).toBeVisible();
+  await tabsFuncionario.getByRole('button',{name:'Acesso',exact:true}).click();
+  await expect(fichaFuncionario.getByText('Sem acesso',{exact:true})).toBeVisible();
+  await expect(fichaFuncionario.getByRole('button',{name:'Configurar acesso'})).toBeVisible();
+  await tabsFuncionario.getByRole('button',{name:'Permissões',exact:true}).click();
+  await expect(fichaFuncionario.getByText('0 permissões configuradas.')).toBeVisible();
+  await tabsFuncionario.getByRole('button',{name:'Sessão',exact:true}).click();
+  await expect(fichaFuncionario.getByText('Sem sessão',{exact:true})).toBeVisible();
+  await tabsFuncionario.getByRole('button',{name:'Geral',exact:true}).click();
+  await testInfo.attach('ux04-funcionario-desktop',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:393,height:851});
+  await expect(tabsFuncionario.getByRole('button',{name:'Geral',exact:true})).toBeVisible();
+  const funcionarioWidth=await a.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  expect(funcionarioWidth.scroll).toBeLessThanOrEqual(funcionarioWidth.viewport+4);
+  await testInfo.attach('ux04-funcionario-mobile',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:1440,height:900});
+  await fichaFuncionario.getByRole('button',{name:'Fechar',exact:true}).click();
 
   const employees = await request.get(API+'/funcionarios', {
     headers: { 'x-tenant': SLUG, Authorization: 'Bearer '+tokenAnterior },

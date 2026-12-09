@@ -45,3 +45,21 @@
 @media(min-width:1024px){.fu-scroll{max-height:calc(100dvh - 340px);min-height:130px}}
 @media(max-width:1100px){.fu-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-kpi{min-height:68px}}
 @media(max-width:620px){.fu-kpi{padding:8px;gap:7px}.fu-kpi-icon{width:32px;height:32px}.fu-kpi-icon svg{width:19px}.fu-kpi strong{font-size:21px}.fu-tabs button{flex-basis:95px;font-size:11px}.fu-grid,.fu-permissions fieldset{grid-template-columns:1fr}.fu-wide{grid-column:auto}}
+
+/* UX04: summary line, four-section detail and permissions on demand. */
+.fu-list-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;border:1px solid var(--fu-line);border-radius:7px;padding:9px 12px}
+.fu-list-summary>div{display:flex;align-items:baseline;gap:8px}
+.fu-list-summary span{color:var(--fu-muted);font-size:12px}
+.fu-list-summary strong{font-weight:750;font-variant-numeric:tabular-nums}
+.fu-ficha .fu-profile .fu-avatar{width:40px;height:40px}
+.fu-ficha .fu-ficha-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--fu-line);border-radius:7px;overflow:hidden}
+.fu-ficha-tabs button{border-radius:0;min-width:0;min-height:38px;font-size:12px}
+.fu-ficha-fields{margin:0;gap:8px}
+.fu-ficha-fields>div{padding:8px;border:1px solid var(--fu-line);border-radius:6px;min-width:0}
+.fu-ficha-fields dt{font-size:11px;color:var(--fu-muted)}
+.fu-ficha-fields dd{margin:4px 0 0;font-weight:650;overflow-wrap:anywhere}
+.fu-ficha-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fu-perm-group{border-top:1px solid var(--fu-line);padding:9px 0}
+.fu-perm-group summary{cursor:pointer;font-weight:650}
+.fu-perm-group ul{list-style:disc;padding:8px 0 0 20px;display:grid;gap:5px}
+@media(max-width:620px){.fu-ficha .fu-ficha-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-list-summary{gap:6px 14px}}
