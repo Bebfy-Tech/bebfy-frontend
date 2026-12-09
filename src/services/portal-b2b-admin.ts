@@ -50,3 +50,10 @@ export const promocoesPortalApi={
  listar:(pagina:number,signal?:AbortSignal)=>api.get<Pagina<PromocaoPortal>>(base+'/promocoes',{params:{pagina},signal}).then(r=>r.data),
  salvar:(d:DadosPromocao,id?:string)=>api.patch(base+'/promocoes'+(id?'/'+encodeURIComponent(id):''),d).then(r=>r.data)
 };
+
+export type DadosCombo=Omit<DadosPromocao,'produtoId'>&{itens:{produtoId:number;unidades:number}[]};
+export type ComboPortal=Omit<DadosCombo,'itens'>&{id:string;tabela:{nome:string};itens:{produtoId:number;unidades:number;produto:{nome:string}}[]};
+export const combosPortalApi={
+ listar:(pagina:number,signal?:AbortSignal)=>api.get<Pagina<ComboPortal>>(base+'/combos',{params:{pagina},signal}).then(r=>r.data),
+ salvar:(d:DadosCombo,id?:string)=>api.patch(base+'/combos'+(id?'/'+encodeURIComponent(id):''),d).then(r=>r.data)
+};
