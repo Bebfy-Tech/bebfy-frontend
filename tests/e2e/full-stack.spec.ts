@@ -1283,7 +1283,8 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(detalhePack.getByRole('table',{name:'Produtos vendidos'})).toBeVisible();
   await expect(detalhePack.getByRole('heading',{name:'Pagamentos',exact:true})).toBeVisible();
   await expect(detalhePack.getByRole('heading',{name:'Resumo da venda',exact:true})).toBeVisible();
-  const operacaoVenda=detalhePack.locator('details').filter({has:detalhePack.getByText('Dados da operação',{exact:true})});
+  const operacaoVenda=detalhePack.locator('details').filter({has: a.getByText('Dados da operação',{exact:true})});
+  await expect(operacaoVenda).toHaveCount(1);
   await expect(operacaoVenda).not.toHaveAttribute('open','');
   await operacaoVenda.locator('summary').click();
   await expect(operacaoVenda.getByText('Caixa',{exact:true})).toBeVisible();
