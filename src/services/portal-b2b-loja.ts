@@ -16,7 +16,7 @@ export type AcompanhamentoRetiradaLoja={horarioSolicitado?:string;vagaConfirmada
 export type PedidoLoja={acompanhamentoRetirada?:AcompanhamentoRetiradaLoja|null;revisao:number;id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
 export type ModalidadeLoja='ENTREGA'|'RETIRADA';
 export type SnapshotEntregaLoja={horarioRetiradaSolicitado?:string;preparacaoRetiradaMinutos?:number;modalidade:ModalidadeLoja;revisao:number;regiaoId:string|null;regiaoNome:string|null;cep:string|null;endereco:string;subtotalProdutos:string;frete:string;total:string};
-export type DetalheLoja=PedidoLoja&{codigoRetirada?:string|null;retiradaConfirmada:boolean;entregaPortal?:SnapshotEntregaLoja;enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
+export type DetalheLoja=PedidoLoja&{terceiroRetiradaAutorizado?:string|null;podeAutorizarTerceiro?:boolean;codigoRetirada?:string|null;retiradaConfirmada:boolean;entregaPortal?:SnapshotEntregaLoja;enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
 export type FinanceiroLoja={credito:{autorizado:boolean;modalidade:string;limite:string|null;disponivel:string|null;prazoDias:number};pendencias:{titulos:string;vencidos:string;fiado:string;comprometido:string};aviso:string};
 export type TituloLoja={id:string;valor:string;valorBaixado:string;saldo:string;status:string;dataVencimento:string;dataRecebimento:string|null;vencido:boolean};
 export type PagamentoLoja={id:string;tituloId:string;principal:string;juros:string;multa:string;desconto:string;valorLiquido:string;forma:string;criadoEm:string;estornoDeId:string|null;situacao:'REGISTRADO'|'ESTORNADO'|'ESTORNO';comprovanteDisponivel:boolean};
@@ -57,6 +57,7 @@ export function portalLoja(slug:string,token?:string){
   enviar:(d:FinalizacaoLoja,chave:string,confirmacao:string)=>http.post<EnvioLoja>(base+'/carrinho/enviar',{...d,chave,confirmacao},{headers}).then(r=>r.data),
   pedidos:(pagina:number,signal?:AbortSignal)=>get<Pagina<PedidoLoja>>('/pedidos',signal,{pagina,limite:20}),
   pedido:(id:string,signal?:AbortSignal)=>get<DetalheLoja>('/pedidos/'+encodeURIComponent(id),signal),
+  autorizarTerceiro:(id:string,revisao:number,nome:string|null)=>http.patch<{id:string;revisao:number;terceiroRetiradaAutorizado:string|null}>(base+'/pedidos/'+encodeURIComponent(id)+'/terceiro-retirada',{revisao,nome},{headers}).then(r=>r.data),
   cancelarPedido:(id:string,revisao:number,motivo:string)=>http.patch<{id:string;status:string;revisao:number}>(base+'/pedidos/'+encodeURIComponent(id)+'/cancelar',{revisao,motivo},{headers}).then(r=>r.data),
   recompra:(id:string,signal?:AbortSignal)=>get<RecompraLoja>('/pedidos/'+encodeURIComponent(id)+'/recompra',signal),
   conta:(signal?:AbortSignal)=>get<ContaLoja>('/conta',signal),
