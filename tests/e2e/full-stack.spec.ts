@@ -78,7 +78,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   const breadcrumb=a.getByRole('navigation',{name:'Caminho da tela'});
   await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Produtos');
   const navUX09=a.getByRole('navigation',{name:'Módulos disponíveis'});
-  const grupoMercadorias=navUX09.getByRole('button',{name:'Mercadorias',exact:true});
+  const grupoMercadorias=navUX09.getByRole('button',{name:'Grupo Mercadorias',exact:true});
   await expect(grupoMercadorias).toHaveAttribute('aria-expanded','true');
   await grupoMercadorias.click();
   await expect(grupoMercadorias).toHaveAttribute('aria-expanded','false');
