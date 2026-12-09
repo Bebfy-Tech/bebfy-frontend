@@ -34,3 +34,12 @@ export const estudioPortalApi={
  historico:(pagina:number,signal?:AbortSignal)=>api.get<Pagina<VersaoPortal>>(base+'/estudio/historico',{params:{pagina},signal}).then(r=>r.data),
  restaurar:(revisao:number,versao:number)=>estudioPatch<{revisao:number;rascunho:ConfigPortal}>('restaurar',{revisao,versao})
 };
+
+export type HorarioPortal={dia:number;inicio:string;fim:string};
+export type RegiaoPortal={id:string;nome:string;cepInicio:string;cepFim:string;freteCentavos:number;gratisAPartirCentavos:number|null;pedidoMinimoCentavos:number};
+export type ConfigEntregaPortal={entregaAtiva:boolean;retiradaAtiva:boolean;enderecoRetirada:string;instrucoes:string;horariosEntrega:HorarioPortal[];horariosRetirada:HorarioPortal[];regioes:RegiaoPortal[]};
+export type EntregaPortal={revisao:number;configuracao:ConfigEntregaPortal;atualizadoEm:string|null};
+export const entregaPortalApi={
+ consultar:(signal?:AbortSignal)=>api.get<EntregaPortal>(base+'/entrega',{signal}).then(r=>r.data),
+ salvar:(revisao:number,configuracao:ConfigEntregaPortal)=>api.patch<EntregaPortal>(base+'/entrega',{revisao,configuracao}).then(r=>r.data)
+};

@@ -1,8 +1,9 @@
 import axios from 'axios';
 import type {Pagina} from './comercial';
-import type {EstudioPortal,ConfigPortal} from './portal-b2b-admin';
+import type {EstudioPortal,ConfigPortal,HorarioPortal,RegiaoPortal} from './portal-b2b-admin';
 import {validSlug} from './tenantUrls';
 export type CadastroCompradorLoja={nome:string;email:string;telefone?:string;tipoPessoaSolicitado:'FISICA'|'JURIDICA';nomeComercial?:string};
+export type CondicoesEntregaLoja={revisao:number;entregaAtiva:boolean;retiradaAtiva:boolean;enderecoRetirada:string|null;horariosEntrega:HorarioPortal[];horariosRetirada:HorarioPortal[];instrucoes:string;regiao:Pick<RegiaoPortal,'nome'|'freteCentavos'|'gratisAPartirCentavos'|'pedidoMinimoCentavos'>|null;cepConsultado:string|null;aviso:string};
 export type SessaoLoja={token:string;expiraEm:string;comprador:{id:string;nome:string}};
 export type Disponibilidade='DISPONIVEL'|'INDISPONIVEL'|'SOB_CONSULTA';
 export type CategoriaLoja={id:string;nome:string};
@@ -43,6 +44,7 @@ export function portalLoja(slug:string,token?:string){
   redefinirSenha:(token:string,senha:string)=>http.post<{redefinida:boolean}>(base+'/recuperacao/confirmar',{token,senha},{headers}).then(r=>r.data),
   logout:()=>http.post(base+'/logout',{}, {headers}).then(r=>r.data),
   visual:(signal?:AbortSignal)=>get<VisualLoja>('/visual',signal),
+  entrega:(cep:string,signal?:AbortSignal)=>get<CondicoesEntregaLoja>('/entrega',signal,cep?{cep}:undefined),
   catalogo:(pagina:number,q:string,categoriaId:string,signal?:AbortSignal)=>get<CatalogoLoja>('/catalogo',signal,{pagina,limite:12,q,categoriaId}),
   categorias:(pagina:number,signal?:AbortSignal)=>get<Pagina<CategoriaLoja>>('/categorias',signal,{pagina,limite:30}),
   foto:(id:number,signal?:AbortSignal)=>http.get<Blob>(base+'/catalogo/'+id+'/foto',{headers,signal,responseType:'blob'}).then(r=>r.data),
