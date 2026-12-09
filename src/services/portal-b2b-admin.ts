@@ -43,3 +43,10 @@ export const entregaPortalApi={
  consultar:(signal?:AbortSignal)=>api.get<EntregaPortal>(base+'/entrega',{signal}).then(r=>r.data),
  salvar:(revisao:number,configuracao:ConfigEntregaPortal)=>api.patch<EntregaPortal>(base+'/entrega',{revisao,configuracao}).then(r=>r.data)
 };
+
+export type DadosPromocao={nome:string;tabelaId:string;produtoId:number;inicio:string;fim:string;descontoBps:number;ativo:boolean;revisao:number};
+export type PromocaoPortal=DadosPromocao&{id:string;produto:{nome:string};tabela:{nome:string}};
+export const promocoesPortalApi={
+ listar:(pagina:number,signal?:AbortSignal)=>api.get<Pagina<PromocaoPortal>>(base+'/promocoes',{params:{pagina},signal}).then(r=>r.data),
+ salvar:(d:DadosPromocao,id?:string)=>api.patch(base+'/promocoes'+(id?'/'+encodeURIComponent(id):''),d).then(r=>r.data)
+};
