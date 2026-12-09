@@ -13,6 +13,8 @@ export type VisualLoja={marca:EstudioPortal['marca'];configuracao:ConfigPortal};
 export type ContaLoja={revisao:number;id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;perfil:{cliente:{nome:string};pedidoMinimo:string;prazoDias:number}};
 export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string;pedidoMinimo:string;minimoAtingido:boolean;aviso:string;itens:{produtoId:number;embalagemId:string|null;quantidade:number;situacao:'COTADO'|'INDISPONIVEL';nome?:string;embalagemNome?:string;total?:string}[]};
 export type AcompanhamentoRetiradaLoja={horarioSolicitado?:string;vagaConfirmada?:boolean;situacao:'AGUARDANDO_CONFIRMACAO'|'EM_PREPARACAO'|'PRONTO_RETIRADA'|'RETIRADO'|'PRAZO_ENCERRADO'|'CANCELADO'|'INDISPONIVEL';local:string;prontoEm:string|null;retirarAte:string|null};
+export type NotificacaoLoja={id:string;pedidoId:string;tipo:string;criadoEm:string;lidaEm:string|null;mensagem:string};
+export type NotificacoesLoja=Pagina<NotificacaoLoja>&{naoLidas:number};
 export type PedidoLoja={acompanhamentoRetirada?:AcompanhamentoRetiradaLoja|null;revisao:number;id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
 export type ModalidadeLoja='ENTREGA'|'RETIRADA';
 export type SnapshotEntregaLoja={horarioRetiradaSolicitado?:string;preparacaoRetiradaMinutos?:number;modalidade:ModalidadeLoja;revisao:number;regiaoId:string|null;regiaoNome:string|null;cep:string|null;endereco:string;subtotalProdutos:string;frete:string;total:string};
@@ -55,6 +57,8 @@ export function portalLoja(slug:string,token?:string){
   salvarCarrinho:(revisao:number,itens:LinhaCarrinho[])=>http.patch<CarrinhoLoja>(base+'/carrinho',{revisao,itens},{headers}).then(r=>r.data),
   revisar:(d:FinalizacaoLoja)=>http.post<RevisaoLoja>(base+'/carrinho/revisar',d,{headers}).then(r=>r.data),
   enviar:(d:FinalizacaoLoja,chave:string,confirmacao:string)=>http.post<EnvioLoja>(base+'/carrinho/enviar',{...d,chave,confirmacao},{headers}).then(r=>r.data),
+  notificacoes:(pagina:number,signal?:AbortSignal,limite=20)=>get<NotificacoesLoja>('/notificacoes',signal,{pagina,limite}),
+  lerNotificacao:(id:string)=>http.patch<{id:string;lidaEm:string}>(base+'/notificacoes/'+encodeURIComponent(id)+'/lida',{}, {headers}).then(r=>r.data),
   pedidos:(pagina:number,signal?:AbortSignal)=>get<Pagina<PedidoLoja>>('/pedidos',signal,{pagina,limite:20}),
   pedido:(id:string,signal?:AbortSignal)=>get<DetalheLoja>('/pedidos/'+encodeURIComponent(id),signal),
   autorizarTerceiro:(id:string,revisao:number,nome:string|null)=>http.patch<{id:string;revisao:number;terceiroRetiradaAutorizado:string|null}>(base+'/pedidos/'+encodeURIComponent(id)+'/terceiro-retirada',{revisao,nome},{headers}).then(r=>r.data),

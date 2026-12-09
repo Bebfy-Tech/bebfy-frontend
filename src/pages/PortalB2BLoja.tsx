@@ -1,3 +1,5 @@
+import type {NotificacoesLoja,NotificacaoLoja} from '../services/portal-b2b-loja';
+import {Bell} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {CSSProperties,ReactNode} from 'react';
 import {flushSync} from 'react-dom';
@@ -16,7 +18,7 @@ import './portal-b2b-loja.css';
 import {useBuscaCep} from '../hooks/useBuscaCep';
 import {normalizarCep} from '../services/cep';
 type Client=ReturnType<typeof portalLoja>;
-type Aba='inicio'|'catalogo'|'carrinho'|'pedidos'|'conta';
+type Aba='inicio'|'catalogo'|'carrinho'|'pedidos'|'conta'|'notificacoes';
 const hex=(v:string|null|undefined)=>v&&/^#[0-9A-Fa-f]{6}$/.test(v)?v:'#32DCA0';
 const erro=(e:unknown)=>axios.isAxiosError(e)?e.response?.status===403?'Loja ou consulta indisponível para este acesso.':e.response?.status===401?'Sessão ou credenciais inválidas.':e.response?.status===429?'Muitas tentativas. Tente novamente mais tarde.':'Não foi possível consultar a loja. Tente novamente.':'Não foi possível concluir a consulta.';
 function Aviso({texto}:{texto:string}){return texto?<p className="pl-alert" role="alert">{texto}</p>:null}
@@ -118,8 +120,18 @@ function AcompanhamentoRetirada({pedido,detalhado=false,codigo}:{pedido:PedidoLo
  const pronto=situacao==='PRONTO_RETIRADA';
  return <section className={'pl-retirada '+(pronto?'pl-retirada-ready':'')} aria-label="Acompanhamento de retirada"><strong role="status">{textos[situacao]}</strong>{pronto&&<><p>Suas mercadorias estão separadas e conferidas. Confirme o horário de atendimento e regularize o pagamento, se necessário, no momento da retirada.</p><small>Prazo da reserva: {new Date(a.retirarAte!).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></>}{situacao==='PRAZO_ENCERRADO'&&<p>Entre em contato com a distribuidora antes de ir à loja.</p>}{a.horarioSolicitado&&<p>Horário: {horarioLocal(a.horarioSolicitado)} (Brasília) · {a.vagaConfirmada?'Vaga confirmada':'Vaga não confirmada'}. {a.vagaConfirmada&&!pronto&&situacao!=='RETIRADO'?'Aguarde a preparação do pedido antes de ir à loja.':''}</p>}{detalhado&&<p>Local combinado: {a.local}</p>}{detalhado&&pronto&&codigo&&<div className="pl-retirada-code"><small>Código exclusivo de retirada</small><strong>{codigo.match(/.{1,4}/g)?.join(' ')}</strong><p>Apresente somente ao responsável pela entrega das mercadorias. Se o pedido for alterado, atualize esta tela para consultar o novo código.</p></div>}</section>
 }
-function Pedidos({client,expirou,verCarrinho}:{client:Client;expirou:()=>void;verCarrinho:()=>void}){
- const [pagina,setPagina]=useState(1),[id,setId]=useState('');
+function Notificacoes({client,expirou,abrirPedido,atualizarContador}:{client:Client;expirou:()=>void;abrirPedido:(id:string)=>void;atualizarContador:()=>void}){
+ const [pagina,setPagina]=useState(1),op=useOperacao(expirou);
+ const r=useConsulta<NotificacoesLoja>(s=>client.notificacoes(pagina,s),[client,pagina],expirou);
+ const titulos:Record<string,string>={PEDIDO_RECEBIDO:'Pedido recebido',VAGA_CONFIRMADA:'Horário confirmado',PEDIDO_APROVADO:'Pedido aprovado',EM_PREPARACAO:'Em preparação',PREPARACAO_REABERTA:'Preparação reaberta',PRONTO_RETIRADA:'Pronto para retirada',PEDIDO_RETIRADO:'Retirada concluída',PEDIDO_EXPEDIDO:'Pedido expedido',PEDIDO_CANCELADO:'Pedido cancelado',RESERVA_EXPIRADA:'Reserva encerrada'};
+ function ler(n:NotificacaoLoja,abrir=false){
+  if(n.lidaEm){if(abrir)abrirPedido(n.pedidoId);return}
+  void op.run(()=>client.lerNotificacao(n.id),()=>{atualizarContador();if(abrir)abrirPedido(n.pedidoId);else r.reload()},'Notificação marcada como lida.');
+ }
+ return <><h2>Notificações</h2><p className="pl-muted">Histórico de atualizações. Consulte o pedido para verificar a situação atual.</p><button className="pl-secondary" disabled={op.busy||r.loading} onClick={()=>{r.reload();atualizarContador()}}>Atualizar avisos</button><Aviso texto={op.error}/>{op.ok&&<p role="status">{op.ok}</p>}<Resultado {...r}>{r.data&&<><p>{r.data.naoLidas} não lida(s)</p>{r.data.itens.map(n=><article key={n.id} className={'pl-card pl-notification '+(!n.lidaEm?'pl-notification-new':'')}><small>{n.lidaEm?'Lida':'Nova'} · {new Date(n.criadoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small><h3>{titulos[n.tipo]??'Atualização'}</h3><p>{n.mensagem}</p><small>Pedido {n.pedidoId.slice(0,8)}</small><button className="pl-secondary" disabled={op.busy} onClick={()=>ler(n,true)}>Consultar pedido</button>{!n.lidaEm&&<button className="pl-secondary" disabled={op.busy} onClick={()=>ler(n)}>Marcar como lida</button>}</article>)}{!r.data.itens.length&&<p className="pl-empty">Nenhuma notificação.</p>}<Paginacao pagina={pagina} limite={r.data.limite} total={r.data.total} set={setPagina}/></>}</Resultado></>
+}
+function Pedidos({client,expirou,verCarrinho,pedidoInicial=''}:{client:Client;expirou:()=>void;verCarrinho:()=>void;pedidoInicial?:string}){
+ const [pagina,setPagina]=useState(1),[id,setId]=useState(pedidoInicial);
  const r=useConsulta<Pagina<PedidoLoja>>(s=>client.pedidos(pagina,s),[client,pagina],expirou);
  return <><h2>Meus pedidos</h2>{!id&&<button className="pl-secondary" disabled={r.loading} onClick={r.reload}>Atualizar pedidos</button>}{id?<Detalhe key={id} client={client} id={id} expirou={expirou} verCarrinho={verCarrinho} voltar={()=>{setId('');r.reload()}}/>:<Resultado {...r}>{r.data&&<>{r.data.itens.map(p=><article className="pl-card" key={p.id}><h3>Pedido {p.id.slice(0,8)}</h3><p>{new Date(p.criadoEm).toLocaleDateString('pt-BR')} · {situacoes[p.status]??p.status}</p><AcompanhamentoRetirada pedido={p}/><b>{dinheiro(p.total)}</b><button className="pl-secondary" onClick={()=>setId(p.id)}>Ver detalhes</button></article>)}{!r.data.itens.length&&<p className="pl-empty">Nenhum pedido realizado por esta conta.</p>}<Paginacao pagina={pagina} limite={r.data.limite} total={r.data.total} set={setPagina}/></>}</Resultado>}</>
 }
@@ -255,10 +267,23 @@ function Loja({slug}:{slug:string}){
 }
 function LojaAutenticada({client,aba,setAba,expirou,sair,busy}:{client:Client;aba:Aba;setAba:(a:Aba)=>void;expirou:()=>void;sair:()=>Promise<void>;busy:boolean}){
  const visual=useConsulta<VisualLoja>(s=>client.visual(s),[client],expirou),v=visual.data;
+ const [naoLidas,setNaoLidas]=useState<number|null>(null),[refreshAvisos,setRefreshAvisos]=useState(0),[pedidoInicial,setPedidoInicial]=useState('');
+ useEffect(()=>{
+  let ativo=true,emConsulta=false;const ac=new AbortController();
+  async function consultar(){
+   if(!ativo||emConsulta||document.visibilityState!=='visible')return;
+   emConsulta=true;try{const n=await client.notificacoes(1,ac.signal,1);if(ativo)setNaoLidas(n.naoLidas)}catch(e){if(ativo&&axios.isAxiosError(e)&&e.response?.status===401)expirou();else if(ativo)setNaoLidas(null)}finally{emConsulta=false}
+  }
+  void consultar();const timer=window.setInterval(()=>void consultar(),60000);
+  const aoVoltar=()=>void consultar();document.addEventListener('visibilitychange',aoVoltar);
+  return()=>{ativo=false;ac.abort();window.clearInterval(timer);document.removeEventListener('visibilitychange',aoVoltar)}
+ },[client,refreshAvisos,aba]);
+ function navegar(a:Aba){setPedidoInicial('');setAba(a);}
+ function abrirPedido(id:string){setPedidoInicial(id);setAba('pedidos');}
  const claro=v?.configuracao.tema==='CLARO'||v?.configuracao.tema==='HERDAR'&&v.marca.tema==='CLARO',cor=hex(v?.configuracao.corPrincipal??v?.marca.corPrincipal),fundo=claro?'#F7F8FA':'#111519';
  const accent=contraste(cor,fundo)>=4.5?cor:claro?'#17212b':'#F3F5F7';
  const logo=imagemMarcaSrc(v?.marca.ativos?.[claro?'CLARO':'ESCURO'])||imagemMarcaSrc(v?.marca.ativos?.PRINCIPAL)||logoSrc(v?.marca.logoBase64);
  const nav=[{id:'inicio',n:'Início',I:Home},{id:'catalogo',n:'Catálogo',I:LayoutGrid},{id:'carrinho',n:'Carrinho',I:ShoppingCart},{id:'pedidos',n:'Pedidos',I:ClipboardList},{id:'conta',n:'Conta',I:UserRound}] as const;
- return <div className={'pl-shell '+(claro?'pl-light':'')} style={{'--pl-primary':cor,'--pl-ink':textoContraste(cor),'--pl-accent':accent} as CSSProperties}><header className="pl-header"><div>{logo?<img src={logo} alt="Marca da distribuidora"/>:<Store size={26}/>}<strong>{v?.marca.nomeFantasia??'Portal B2B'}</strong></div><button className="pl-secondary" disabled={busy} onClick={()=>void sair()}><LogOut size={16}/> Sair</button></header><main className="pl-main"><Resultado {...visual}>{v&&<>{aba==='inicio'?<><h1>{v.configuracao.titulo}</h1><p>{v.configuracao.subtitulo}</p>{v.configuracao.banners.filter(b=>b.ativo).map(b=>{const bg=hex(b.corFundo??cor),img=imagemMarcaSrc(b.imagem);return <article key={b.id} className="pl-banner" style={{background:bg,color:textoContraste(bg)}}>{img&&<img src={img} alt=""/>}<h2>{b.titulo}</h2><p>{b.texto}</p></article>})}<button className="pl-primary" onClick={()=>setAba('catalogo')}>Explorar catálogo</button>{v.configuracao.exibirRecompra&&<button className="pl-secondary" onClick={()=>setAba('pedidos')}>Consultar pedidos anteriores</button>}</>:aba==='catalogo'?<Catalogo client={client} expirou={expirou}/>:aba==='carrinho'?<Carrinho client={client} expirou={expirou} verPedidos={()=>setAba('pedidos')}/>:aba==='pedidos'?<Pedidos client={client} expirou={expirou} verCarrinho={()=>setAba('carrinho')}/>:<Conta client={client} expirou={expirou}/>}</>}</Resultado></main><nav className="pl-nav" aria-label="Navegação da loja">{nav.map(({id,n,I})=><button key={id} disabled={!v||busy} aria-current={aba===id?'page':undefined} onClick={()=>setAba(id)}><I size={21}/><span>{n}</span></button>)}</nav></div>
+ return <div className={'pl-shell '+(claro?'pl-light':'')} style={{'--pl-primary':cor,'--pl-ink':textoContraste(cor),'--pl-accent':accent} as CSSProperties}><header className="pl-header"><div>{logo?<img src={logo} alt="Marca da distribuidora"/>:<Store size={26}/>}<strong>{v?.marca.nomeFantasia??'Portal B2B'}</strong></div><div className="pl-header-actions"><button type="button" className="pl-secondary pl-bell" aria-label={'Notificações'+(naoLidas!==null?' ('+naoLidas+' não lidas)':'')} aria-pressed={aba==='notificacoes'} disabled={!v||busy} onClick={()=>navegar('notificacoes')}><Bell size={19}/>{naoLidas!==null&&naoLidas>0&&<span className="pl-bell-count">{naoLidas>99?'99+':naoLidas}</span>}</button><button className="pl-secondary" disabled={busy} onClick={()=>void sair()}><LogOut size={16}/> Sair</button></div></header><main className="pl-main"><Resultado {...visual}>{v&&<>{aba==='inicio'?<><h1>{v.configuracao.titulo}</h1><p>{v.configuracao.subtitulo}</p>{v.configuracao.banners.filter(b=>b.ativo).map(b=>{const bg=hex(b.corFundo??cor),img=imagemMarcaSrc(b.imagem);return <article key={b.id} className="pl-banner" style={{background:bg,color:textoContraste(bg)}}>{img&&<img src={img} alt=""/>}<h2>{b.titulo}</h2><p>{b.texto}</p></article>})}<button className="pl-primary" onClick={()=>setAba('catalogo')}>Explorar catálogo</button>{v.configuracao.exibirRecompra&&<button className="pl-secondary" onClick={()=>navegar('pedidos')}>Consultar pedidos anteriores</button>}</>:aba==='catalogo'?<Catalogo client={client} expirou={expirou}/>:aba==='carrinho'?<Carrinho client={client} expirou={expirou} verPedidos={()=>navegar('pedidos')}/>:aba==='pedidos'?<Pedidos key={pedidoInicial||'lista'} pedidoInicial={pedidoInicial} client={client} expirou={expirou} verCarrinho={()=>navegar('carrinho')}/>:aba==='notificacoes'?<Notificacoes client={client} expirou={expirou} abrirPedido={abrirPedido} atualizarContador={()=>setRefreshAvisos(x=>x+1)}/>:<Conta client={client} expirou={expirou}/>}</>}</Resultado></main><nav className="pl-nav" aria-label="Navegação da loja">{nav.map(({id,n,I})=><button key={id} disabled={!v||busy} aria-current={aba===id?'page':undefined} onClick={()=>navegar(id)}><I size={21}/><span>{n}</span></button>)}</nav></div>
 }
 export function PortalB2BLoja(){const {tenant}=useParams();return tenant&&validSlug(tenant)?<Loja key={tenant} slug={tenant}/>:<p>Loja indisponível.</p>}
