@@ -13,6 +13,10 @@ export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string
 export type PedidoLoja={id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
 export type DetalheLoja=PedidoLoja&{enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
 export type FinanceiroLoja={credito:{autorizado:boolean;modalidade:string;limite:string|null;disponivel:string|null;prazoDias:number};pendencias:{titulos:string;vencidos:string;fiado:string;comprometido:string};aviso:string};
+export type LinhaCarrinho={produtoId:number;embalagemId:string|null;quantidade:number};
+export type FinalizacaoLoja={revisao:number;enderecoId:string;pagamento:'AVISTA'|'PRAZO';observacao:string|null};
+export type RevisaoLoja={revisao:number;confirmacao:string;itens:CarrinhoLoja['itens'];total:string;endereco:{id:string;nome:string;endereco:string};pagamento:'AVISTA'|'PRAZO';observacao:string|null;aviso:string};
+export type EnvioLoja={id:string;status:string;total:string;repetido:boolean};
 export type EnderecosLoja={itens:{id:string;nome:string;endereco:string}[]};
 // Independent client. No ERP/SaaS interceptors, persistent token, or cookies.
 const http=axios.create({baseURL:import.meta.env.VITE_API_URL||'http://localhost:3000',timeout:20000,withCredentials:false});
@@ -29,6 +33,9 @@ export function portalLoja(slug:string,token?:string){
   categorias:(pagina:number,signal?:AbortSignal)=>get<Pagina<CategoriaLoja>>('/categorias',signal,{pagina,limite:30}),
   foto:(id:number,signal?:AbortSignal)=>http.get<Blob>(base+'/catalogo/'+id+'/foto',{headers,signal,responseType:'blob'}).then(r=>r.data),
   carrinho:(signal?:AbortSignal)=>get<CarrinhoLoja>('/carrinho',signal),
+  salvarCarrinho:(revisao:number,itens:LinhaCarrinho[])=>http.patch<CarrinhoLoja>(base+'/carrinho',{revisao,itens},{headers}).then(r=>r.data),
+  revisar:(d:FinalizacaoLoja)=>http.post<RevisaoLoja>(base+'/carrinho/revisar',d,{headers}).then(r=>r.data),
+  enviar:(d:FinalizacaoLoja,chave:string,confirmacao:string)=>http.post<EnvioLoja>(base+'/carrinho/enviar',{...d,chave,confirmacao},{headers}).then(r=>r.data),
   pedidos:(pagina:number,signal?:AbortSignal)=>get<Pagina<PedidoLoja>>('/pedidos',signal,{pagina,limite:20}),
   pedido:(id:string,signal?:AbortSignal)=>get<DetalheLoja>('/pedidos/'+encodeURIComponent(id),signal),
   conta:(signal?:AbortSignal)=>get<ContaLoja>('/conta',signal),
