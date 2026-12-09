@@ -1,5 +1,6 @@
 import {api} from './api';
 import type {Pagina} from './comercial';
+import type {AtivosMarca,ImagemMarca} from './identidade-visual';
 export type SituacaoComprador='PENDENTE'|'ATIVO'|'BLOQUEADO';
 export type CompradorPortal={id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;tipoPessoaSolicitado:'FISICA'|'JURIDICA'|null;perfilId:string|null;perfil?:{cliente:{id:string;nome:string}}|null;situacao:SituacaoComprador;emailConfirmadoEm:string|null;consultaFinanceira:boolean;revisao:number;criadoEm:string};
 export type CompradoresPagina=Pagina<CompradorPortal>&{resumo:{pendentes:number;ativos:number;bloqueados:number}};
@@ -17,4 +18,19 @@ export type ConfigVitrine={revisao:number;publicado:boolean;destaque:boolean;des
 export const vitrineApi={
  listar:(pagina:number,q:string,signal?:AbortSignal)=>api.get<Pagina<ProdutoVitrine>>(base+'/vitrine',{params:{pagina,limite:20,q},signal}).then(r=>r.data),
  salvar:(id:number,d:ConfigVitrine)=>api.patch<Omit<ProdutoVitrine,'publicacaoEfetiva'>>(base+'/vitrine/'+id,d).then(r=>r.data)
+};
+
+export type BannerPortal={id:string;titulo:string;texto:string;ativo:boolean;corFundo:string|null;imagem?:ImagemMarca};
+export type ConfigPortal={titulo:string;subtitulo:string;tema:'HERDAR'|'CLARO'|'ESCURO';corPrincipal:string|null;exibirDestaques:boolean;exibirCategorias:boolean;exibirRecompra:boolean;banners:BannerPortal[]};
+export type EstudioPortal={marca:{nomeFantasia:string;slug:string;corPrincipal:string;corSecundaria:string;tema:string;logoBase64:string|null;ativos:AtivosMarca};revisao:number;revisaoPublicada:number;publicada:ConfigPortal;rascunho:ConfigPortal|null;publicadoEm:string|null};
+export type VersaoPortal={revisao:number;publicadoEm:string;publicadoPor:string|null};
+const estudioPatch=<T>(path:string,d:unknown)=>api.patch<T>(base+'/estudio/'+path,d).then(r=>r.data);
+export const estudioPortalApi={
+ consultar:(signal?:AbortSignal)=>api.get<EstudioPortal>(base+'/estudio',{signal}).then(r=>r.data),
+ rascunho:(revisao:number,c:ConfigPortal)=>estudioPatch<{revisao:number;rascunho:ConfigPortal}>('rascunho',{revisao,configuracao:{...c,banners:c.banners.map(({imagem:_,...b})=>b)}}),
+ publicar:(revisao:number)=>estudioPatch<{revisao:number;revisaoPublicada:number;publicada:ConfigPortal}>('publicar',{revisao}),
+ descartar:(revisao:number)=>estudioPatch<{revisao:number;publicada:ConfigPortal}>('descartar',{revisao}),
+ imagem:(revisao:number,bannerId:string,imagem:ImagemMarca|null)=>estudioPatch<{revisao:number;rascunho:ConfigPortal}>('imagem',{revisao,bannerId,imagem}),
+ historico:(pagina:number,signal?:AbortSignal)=>api.get<Pagina<VersaoPortal>>(base+'/estudio/historico',{params:{pagina},signal}).then(r=>r.data),
+ restaurar:(revisao:number,versao:number)=>estudioPatch<{revisao:number;rascunho:ConfigPortal}>('restaurar',{revisao,versao})
 };

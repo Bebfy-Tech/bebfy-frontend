@@ -9,6 +9,7 @@ import type {Pagina,Perfil} from '../services/comercial';
 import './fiados-premium.css';
 import './portal-b2b-admin.css';
 import {PortalB2BVitrine} from './PortalB2BVitrine';
+import {PortalB2BEstudio} from './PortalB2BEstudio';
 const rotulos:Record<SituacaoComprador,string>={PENDENTE:'Pendente',ATIVO:'Ativo',BLOQUEADO:'Bloqueado'};
 type Acao='aprovar'|'bloquear'|'financeiro';
 function Compradores(){
@@ -63,8 +64,10 @@ function Compradores(){
  </>
 }
 function PortalWorkspace(){
- const [aba,setAba]=useState<"compradores"|"vitrine">("compradores");
- return <div className="fd-page pb-admin"><header className="fd-header"><span className="fd-header-icon"><Store size={23}/></span><div className="fd-heading"><h1>Portal B2B</h1><p>Gerencie sua loja virtual e seus compradores.</p></div></header><nav className="fd-tabs" aria-label="Gestão do portal"><button type="button" aria-pressed={aba==="compradores"} onClick={()=>setAba("compradores")}>Compradores e acessos</button><button type="button" aria-pressed={aba==="vitrine"} onClick={()=>setAba("vitrine")}>Vitrine digital</button></nav>{aba==="compradores"?<Compradores/>:<PortalB2BVitrine/>}</div>
+ type Aba="compradores"|"vitrine"|"estudio";
+ const [aba,setAba]=useState<Aba>("compradores"),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
+ function abrir(a:Aba){if(a===aba||busy)return;if(dirty&&!window.confirm('Sair do estúdio sem salvar as alterações locais?'))return;setDirty(false);setAba(a)}
+ return <div className="fd-page pb-admin"><header className="fd-header"><span className="fd-header-icon"><Store size={23}/></span><div className="fd-heading"><h1>Portal B2B</h1><p>Gerencie sua loja virtual e seus compradores.</p></div></header><nav className="fd-tabs pb-nav" aria-label="Gestão do portal">{([{a:'compradores',n:'Compradores e acessos'},{a:'vitrine',n:'Vitrine digital'},{a:'estudio',n:'Personalização'}] as const).map(({a,n})=><button key={a} type="button" disabled={busy} aria-pressed={aba===a} onClick={()=>abrir(a)}>{n}</button>)}</nav>{aba==="compradores"?<Compradores/>:aba==="vitrine"?<PortalB2BVitrine/>:<PortalB2BEstudio onDirty={setDirty} onBusy={setBusy}/>}</div>
 }
 export function PortalB2BAdminPage(){
  const {user,empresa,modules,modulesStatus}=useAuth();
