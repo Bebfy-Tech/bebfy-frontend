@@ -11,3 +11,10 @@ export const portalAdmin={
  bloquear:(c:CompradorPortal)=>patch('/compradores/'+encodeURIComponent(c.id)+'/bloquear',{revisao:c.revisao}),
  financeiro:(c:CompradorPortal,permitir:boolean)=>patch('/compradores/'+encodeURIComponent(c.id)+'/financeiro',{revisao:c.revisao,permitir})
 };
+
+export type ProdutoVitrine={id:number;nome:string;marca:string|null;ncm:string|null;ativo:boolean;categoria:{id:string;nome:string}|null;foto:{produtoId:number}|null;portalPublicado:boolean;portalNcmRevisado:string|null;portalDescricao:string|null;portalDestaque:boolean;portalRevisao:number;publicacaoEfetiva:boolean};
+export type ConfigVitrine={revisao:number;publicado:boolean;destaque:boolean;descricao:string|null;revisaoComercialConfirmada:boolean};
+export const vitrineApi={
+ listar:(pagina:number,q:string,signal?:AbortSignal)=>api.get<Pagina<ProdutoVitrine>>(base+'/vitrine',{params:{pagina,limite:20,q},signal}).then(r=>r.data),
+ salvar:(id:number,d:ConfigVitrine)=>api.patch<Omit<ProdutoVitrine,'publicacaoEfetiva'>>(base+'/vitrine/'+id,d).then(r=>r.data)
+};

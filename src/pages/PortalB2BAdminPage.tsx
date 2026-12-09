@@ -8,6 +8,7 @@ import {comercial} from '../services/comercial';
 import type {Pagina,Perfil} from '../services/comercial';
 import './fiados-premium.css';
 import './portal-b2b-admin.css';
+import {PortalB2BVitrine} from './PortalB2BVitrine';
 const rotulos:Record<SituacaoComprador,string>={PENDENTE:'Pendente',ATIVO:'Ativo',BLOQUEADO:'Bloqueado'};
 type Acao='aprovar'|'bloquear'|'financeiro';
 function Compradores(){
@@ -44,8 +45,8 @@ function Compradores(){
   }catch(e){if(ativo.current){setModalErro(mensagemErro(e));setRefresh(r=>r+1)}}finally{lock.current=false;if(ativo.current)setBusy(false)}
  }
  const titulo=acao==='aprovar'?'Aprovar comprador':acao==='bloquear'?'Bloquear acesso':selecionado?.consultaFinanceira?'Revogar consulta financeira':'Autorizar consulta financeira';
- return <div className="fd-page pb-admin">
-  <header className="fd-header"><span className="fd-header-icon"><Store size={23}/></span><div className="fd-heading"><h1>Portal B2B</h1><p>Gerencie os compradores da sua loja virtual.</p></div><button type="button" className="fd-secondary" disabled={loading||busy} onClick={()=>setRefresh(r=>r+1)}><RefreshCw size={15}/> Atualizar</button></header>
+ return <>
+  <div className="pb-actions"><button type="button" className="fd-secondary" disabled={loading||busy} onClick={()=>setRefresh(r=>r+1)}><RefreshCw size={15}/> Atualizar compradores</button></div>
   <Notice message={erro} onClose={()=>setErro('')}/><Notice message={ok} success onClose={()=>setOk('')}/>
   <section className="fd-panel pb-panel"><div className="pb-heading"><div><h2>Compradores e acessos</h2><p>Vincule cada conta a um cliente comercial existente.</p></div><ShieldCheck size={20}/></div>
   {dados&&<div className="pb-summary" aria-label="Resumo de compradores">{Object.entries(dados.resumo).map(([k,v])=><span key={k}>{k==='pendentes'?'Pendentes':k==='ativos'?'Ativos':'Bloqueados'} <b>{v}</b></span>)}</div>}
@@ -59,10 +60,14 @@ function Compradores(){
   {selecionado&&<Modal title={titulo} busy={busy} onClose={()=>setSelecionado(undefined)} wide={acao==='aprovar'}><div className="pb-dialog fd-form"><div className="pb-person"><UserRound size={20}/><div><strong>{selecionado.nome}</strong><small>{selecionado.email}</small></div></div><Notice message={modalErro} onClose={()=>setModalErro('')}/>
   {acao==='aprovar'?<><p>Selecione um perfil comercial ativo com tabela de preços. A aprovação não cria outro cadastro de cliente.</p><form className="pb-filters" onSubmit={e=>{e.preventDefault();setPerfilPagina(1);setPerfilQ(perfilBusca.trim())}}><label>Buscar cliente<input value={perfilBusca} onChange={e=>setPerfilBusca(e.target.value)} maxLength={160}/></label><button type="submit" className="fd-secondary">Buscar</button></form>{perfilLoading?<p role="status">Consultando clientes...</p>:<div className="pb-profiles">{perfis?.itens.map(p=><label className="pb-profile" key={p.id}><input type="radio" name="perfil-b2b" checked={perfil?.id===p.id} disabled={busy||!p.ativo||!p.cliente.ativo||!p.tabela?.ativo} onChange={()=>setPerfil(p)}/><span><strong>{p.cliente.nome}</strong><small>{p.tabela?.nome??'Sem tabela'} · {p.ativo&&p.cliente.ativo&&p.tabela?.ativo?'Ativo':'Indisponível'}</small></span></label>)}{perfis?.itens.length===0&&<p>Nenhum perfil comercial encontrado.</p>}</div>}<div className="pb-pagination"><span>Selecionado: {perfil?.cliente.nome??'Nenhum'}</span><button type="button" className="fd-secondary" disabled={busy||perfilLoading||perfilPagina<=1} onClick={()=>setPerfilPagina(p=>p-1)}><ChevronLeft size={16}/> Anterior</button><button type="button" className="fd-secondary" disabled={busy||perfilLoading||!perfis||perfilPagina*perfis.limite>=perfis.total} onClick={()=>setPerfilPagina(p=>p+1)}>Próxima <ChevronRight size={16}/></button></div></>:acao==='bloquear'?<p>O comprador perderá o acesso ao portal e suas sessões serão revogadas. O cadastro comercial e o histórico permanecerão preservados.</p>:<p>{selecionado.consultaFinanceira?'Revogue o acesso consolidado ao financeiro e aos retornáveis deste cliente.':'Autorize este comprador a consultar o crédito, títulos, pagamentos e retornáveis do cliente vinculado.'}</p>}
   <div className="pb-actions pb-confirm"><button type="button" className="fd-secondary" disabled={busy} onClick={()=>setSelecionado(undefined)}>Voltar</button><button type="button" className="fd-primary" disabled={busy||acao==='aprovar'&&!perfil} onClick={()=>void confirmar()}>{busy?'Salvando...':titulo}</button></div></div></Modal>}
- </div>
+ </>
+}
+function PortalWorkspace(){
+ const [aba,setAba]=useState<"compradores"|"vitrine">("compradores");
+ return <div className="fd-page pb-admin"><header className="fd-header"><span className="fd-header-icon"><Store size={23}/></span><div className="fd-heading"><h1>Portal B2B</h1><p>Gerencie sua loja virtual e seus compradores.</p></div></header><nav className="fd-tabs" aria-label="Gestão do portal"><button type="button" aria-pressed={aba==="compradores"} onClick={()=>setAba("compradores")}>Compradores e acessos</button><button type="button" aria-pressed={aba==="vitrine"} onClick={()=>setAba("vitrine")}>Vitrine digital</button></nav>{aba==="compradores"?<Compradores/>:<PortalB2BVitrine/>}</div>
 }
 export function PortalB2BAdminPage(){
  const {user,empresa,modules,modulesStatus}=useAuth();
  if(modulesStatus!=='ready'||modules.PORTAL_B2B!==true||!['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo??'')||!empresa||!user)return <Notice message="Portal B2B indisponível para este perfil ou módulo."/>; 
- return <Compradores key={empresa.id+':'+user.id}/>;
+ return <PortalWorkspace key={empresa.id+':'+user.id}/>;
 }
