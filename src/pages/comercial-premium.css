@@ -13,3 +13,16 @@
 .ca-order-origin{padding:8px 12px}
 .ca-order-origin p{overflow-wrap:anywhere}
 @media(max-width:620px){.ca-order-meta,.ca-order-summary{grid-template-columns:minmax(0,1fr)}}
+
+/* UX08 logistics: dense summaries, preserve explicit scope labels and all operational values. */
+.ca-compact-summary{display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 12px;border:1px solid #343d46;border-radius:7px;min-width:0}
+.ca-compact-summary>.ca-result{border:0;padding:0;display:flex;flex:1 1 135px;align-items:baseline;flex-wrap:wrap;gap:4px 8px;min-width:0;background:transparent}
+.ca-compact-summary>.ca-result>span,.ca-compact-summary>.ca-result>small{font-size:11px;color:#aab7c3}
+.ca-compact-summary>.ca-result>span svg{display:inline-block;vertical-align:middle}
+.ca-compact-summary>.ca-result>strong{font-size:15px;color:inherit;font-weight:750;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ca-compact-summary>.ca-result>small:last-child{flex-basis:100%}
+.ca-acerto-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.ca-acerto-summary>.ca-result{justify-content:space-between;border-bottom:1px solid #343d46;padding:7px 0}
+.ca-acerto-summary>.ca-result>small{flex:1 1 80px}
+.ca-logistics-table{max-height:300px;border:1px solid #343d46;border-radius:7px}
+@media(max-width:620px){.ca-acerto-summary{grid-template-columns:minmax(0,1fr)}.ca-compact-summary{gap:8px 12px}.ca-acerto-summary{gap:0}}

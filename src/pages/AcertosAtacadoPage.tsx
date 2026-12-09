@@ -13,7 +13,7 @@ const formas=Object.keys(formasAcerto) as Forma[];
 const labels={PENDENTE:'Pendente',ABERTO:'Aberto',CONCLUIDO:'Concluído'};
 const data=(s:string|null)=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const centavos=(v:unknown)=>Math.round(Number(v)*100);
-function TotaisCarga({p}:{p:Previa}){const t=p.totais;return <div className="ac-kpis">{[['Pedidos',t.pedidos],['Unidades expedidas',t.expedidas],['Retornadas',t.retornadas],['Faltantes',t.faltantes],['Valor original',dinheiro(t.original)],['Valor líquido',dinheiro(t.liquido)],['Recebido no título',dinheiro(t.recebido)],['A receber',dinheiro(t.emAberto)],['Reembolso pendente',dinheiro(t.reembolsoPendente)],['Reembolso pago',dinheiro(t.reembolsoPago)]].map(([l,v])=><div key={l} className="ca-result"><small>{l}</small><strong>{v}</strong></div>)}</div>}
+function TotaisCarga({p}:{p:Previa}){const t=p.totais;return <div className="ca-compact-summary ca-acerto-summary" aria-label="Totais do acerto">{[['Pedidos',t.pedidos],['Unidades expedidas',t.expedidas],['Retornadas',t.retornadas],['Faltantes',t.faltantes],['Valor original',dinheiro(t.original)],['Valor líquido',dinheiro(t.liquido)],['Recebido no título',dinheiro(t.recebido)],['A receber',dinheiro(t.emAberto)],['Reembolso pendente',dinheiro(t.reembolsoPendente)],['Reembolso pago',dinheiro(t.reembolsoPago)]].map(([l,v])=><div key={l} className="ca-result"><small>{l}</small><strong>{v}</strong></div>)}</div>}
 export function AcertosAtacadoPage(){
  const {empresa,user,modules}=useAuth();
  const permitido=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo??'')&&!!modules.PEDIDOS_ATACADO&&!!modules.MULTI_DEPOSITOS;

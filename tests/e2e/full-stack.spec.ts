@@ -637,6 +637,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       const entregasAtacado='/atacado/entregas';
       await a.goto('/'+SLUG+'/entregas-atacado');
       await expect(a.getByRole('heading',{name:'Entregas de atacado',exact:true})).toBeVisible();
+      await expect(a.locator('.ca-compact-summary')).toBeVisible();
       await expect(a.getByRole('complementary',{name:'Menu da distribuidora'}).getByRole('link',{name:'Entregas de atacado',exact:true})).toBeVisible();
       const linhaEntrega=a.getByRole('row').filter({hasText:'Rota QA Browser'});
       await expect(linhaEntrega).toBeVisible();
@@ -685,6 +686,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       // Stage 44: physical returns for the real paid and delivered order.
       await a.goto('/'+SLUG+'/devolucoes-atacado');
       await expect(a.getByRole('heading',{name:'Devoluções e retornos',exact:true})).toBeVisible();
+      await expect(a.locator('.ca-compact-summary')).toBeVisible();
       await expect(a.getByRole('complementary',{name:'Menu da distribuidora'}).getByRole('link',{name:'Devoluções e retornos',exact:true})).toBeVisible();
       const devolucoesUrl='/atacado/devolucoes';
       const paradaRetorno=iniciada.paradas[0].id;
@@ -868,6 +870,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
       const co='/comodatos';
       await a.goto('/'+SLUG+'/comodatos');
       await expect(a.getByRole('heading',{name:'Gestão de comodatos',exact:true})).toBeVisible();
+      await expect(a.locator('.co-compact-summary')).toBeVisible();
       await expect(a.getByRole('complementary',{name:'Menu da distribuidora'}).getByRole('link',{name:'Comodatos',exact:true})).toBeVisible();
       await a.getByRole('button',{name:'Novo equipamento',exact:true}).click();
       const coDlg=a.getByRole('dialog');
