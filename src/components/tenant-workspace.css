@@ -580,3 +580,15 @@
 @media(max-width:1023px){.bf-shell-v22 .bf-screen-path{padding:8px 12px 0}.bf-shell-v22 .bf-path-menu{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border:1px solid #38434e;border-radius:8px;background:#171e24;color:#eef3f6}.bf-shell-v22 .bf-path-menu:focus-visible{outline:2px solid #72e5b3;outline-offset:2px}}
 }
 @media print{.bf-shell-v22 .bf-screen-path,.bf-shell-v22 .bf-dashboard-menu{display:none!important}}
+
+/* UX09 — compact collapsible groups without altering authorization or tenant identity. */
+@media screen{
+.bf-shell-v22 .bf-nav-fold-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:25px;padding:5px 8px 3px;border-radius:5px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.045em;text-transform:uppercase;color:var(--bf-muted,#a4a7b0)}
+.bf-shell-v22 .bf-nav-fold-toggle svg{flex:none;transform:rotate(-90deg);transition:transform .15s ease}
+.bf-shell-v22 .bf-nav-fold-toggle[aria-expanded=true] svg{transform:none}
+.bf-shell-v22 .bf-nav-fold-toggle:hover:not(:disabled){background:color-mix(in srgb,var(--bf-text,#f0f1f4) 7%,transparent)}
+.bf-shell-v22 .bf-nav-fold[data-active=true]>.bf-nav-fold-toggle{color:var(--bf-accent,#49cfa0)}
+.bf-shell-v22 .bf-nav-fold-toggle:disabled{cursor:default;opacity:1}
+.bf-shell-v22 .bf-nav-fold>div[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.bf-shell-v22 .bf-nav-fold-toggle svg{transition:none}}
+}

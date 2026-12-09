@@ -45,7 +45,7 @@ const acertoAtacadoItem:Item={to:'/acertos-atacado',label:'Acerto de cargas',ico
 const devolucaoAtacadoItem:Item={to:'/devolucoes-atacado',label:'Devoluções e retornos',icon:Package};
 const entregaAtacadoItem:Item={to:'/entregas-atacado',label:'Entregas de atacado',icon:Truck};
 const comodatoItem:Item={to:'/comodatos',label:'Comodatos',icon:Package,manager:true};
-const groups=[{label:'Operação',items:[...primary.slice(0,5),operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem]},{label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{label:'Clientes',items:[...primary.slice(8,11),comercialItem,comodatoItem]},{label:'Gestão',items:primary.slice(11)}];
+const groups=[{id:'operacao',label:'Operação',items:primary.slice(0,5)},{id:'mercadorias',label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{id:'clientes',label:'Clientes',items:[...primary.slice(8,11),comercialItem,comodatoItem]},{id:'atacado',label:'Atacado e logística',items:[operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem]},{id:'gestao',label:'Gestão',items:primary.slice(11)}];
 const allItems=[...primary,comercialItem,comodatoItem,operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
 const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const roleLabels:Record<string,string>={PROPRIETARIO:'Proprietário',ADMINISTRADOR:'Administrador',GERENTE:'Gerente',OPERADOR_CAIXA:'Operador de caixa',FUNCIONARIO:'Funcionário',ESTOQUISTA:'Estoquista',ENTREGADOR:'Entregador'};
@@ -57,6 +57,7 @@ export function AppShell(){
  const location=useLocation(),navigate=useNavigate();
  const [open,setOpen]=useState(false),[profileOpen,setProfileOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false),[query,setQuery]=useState('');
  const [moreOpen,setMoreOpen]=useState(false);
+ const [collapsedGroups,setCollapsedGroups]=useState<string[]>([]);
  const mobileButton=useRef<HTMLButtonElement>(null),sidebar=useRef<HTMLElement>(null),searchRef=useRef<HTMLInputElement>(null),accountRef=useRef<HTMLDivElement>(null);
  const manager=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo||'');
  const isPdv=location.pathname.endsWith('/pdv');
@@ -66,7 +67,7 @@ export function AppShell(){
  const parentItem=activeItem&&allItems.find(i=>i!==activeItem&&activeItem.to.startsWith(i.to+'/'));
  const matches=(i:Item)=>allowed(i)&&normalized(i.label+' '+i.to).includes(normalized(query));
  const closeNav=(restore=false)=>{setOpen(false);setAccountOpen(false);if(restore)mobileButton.current?.focus();};
- useEffect(()=>{setOpen(false);setAccountOpen(false);setQuery('');if(additional.some(i=>location.pathname===tenantPath(i.to)))setMoreOpen(true);},[location.pathname]);
+ useEffect(()=>{setOpen(false);setAccountOpen(false);setQuery('');if(additional.some(i=>location.pathname===tenantPath(i.to)))setMoreOpen(true);const group=groups.find(g=>g.items.some(i=>location.pathname===tenantPath(i.to)));if(group)setCollapsedGroups(prev=>prev.includes(group.id)?prev.filter(id=>id!==group.id):prev);},[location.pathname]);
  useEffect(()=>{
    const media=window.matchMedia('(min-width:1024px)');
    const handle=()=>{if(media.matches)setOpen(false);};
@@ -107,7 +108,7 @@ export function AppShell(){
     <div className="bf-company"><Store size={22}/><div><strong title={nomeEmpresa}>{nomeEmpresa}</strong><small title={empresa?.subdominio}>{empresa?.subdominio||'Empresa conectada'}</small></div></div>
     <div className="bf-nav-search"><Search size={15}/><input ref={searchRef} aria-label="Buscar tela no menu" placeholder="Buscar tela…" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" aria-label="Limpar busca" onClick={()=>{setQuery('');searchRef.current?.focus();}}><X size={15}/></button>}</div>
     <nav className="bf-sidebar-nav" aria-label="Módulos disponíveis">
-      {groups.map(group=>group.items.some(matches)&&<div key={group.label} className="bf-nav-category"><span>{group.label}</span><div>{links(group.items)}</div></div>)}
+      {groups.map(group=>{if(!group.items.some(matches))return null;const expanded=Boolean(query)||!collapsedGroups.includes(group.id);const active=group.items.some(i=>location.pathname===tenantPath(i.to)&&allowed(i));return <div key={group.id} className="bf-nav-category bf-nav-fold" data-active={active||undefined}><button type="button" className="bf-nav-fold-toggle" aria-expanded={expanded} aria-controls={'bf-group-'+group.id} disabled={Boolean(query)} onClick={()=>setCollapsedGroups(prev=>prev.includes(group.id)?prev.filter(id=>id!==group.id):[...prev,group.id])}><span>{group.label}</span><ChevronDown size={13} aria-hidden="true"/></button><div id={'bf-group-'+group.id} hidden={!expanded}>{links(group.items)}</div></div>;})}
       {more.length>0&&<div className="bf-nav-category bf-nav-more"><button type="button" aria-expanded={Boolean(query)||moreOpen} aria-controls="bf-more-links" onClick={()=>setMoreOpen(v=>!v)}>Cadastros e opções <ChevronDown size={14}/></button><div id="bf-more-links" hidden={!query&&!moreOpen}>{links(more)}</div></div>}
       {secondary.some(matches)&&<div className="bf-nav-category bf-nav-secondary">{links(secondary)}</div>}
       {modulesStatus!=='ready'&&<div className="bf-menu-status" role="status">{modulesStatus==='error'?<>Não foi possível consultar módulos.<button type="button" onClick={()=>void refreshModules()}>Tentar novamente</button></>:'Carregando módulos…'}</div>}
