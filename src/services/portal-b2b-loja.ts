@@ -14,8 +14,9 @@ export type CotacaoComboLoja={combo:{id:string;revisao:number;quantidade:number;
 export type CatalogoLoja=Pagina<ProdutoLoja>&{pedidoMinimo:string;aviso:string};
 export type VisualLoja={marca:EstudioPortal['marca'];configuracao:ConfigPortal};
 export type ContaLoja={revisao:number;id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;perfil:{cliente:{nome:string};pedidoMinimo:string;prazoDias:number}};
-export type PromocaoAplicada={promocao?:{id:string;revisao:number;nome:string;descontoBps:number;inicio:string;fim:string};bruto?:string;descontoValor?:string};
-export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string;pedidoMinimo:string;minimoAtingido:boolean;aviso:string;itens:({produtoId:number;embalagemId:string|null;quantidade:number;situacao:'COTADO'|'INDISPONIVEL';nome?:string;embalagemNome?:string;total?:string}&PromocaoAplicada)[]};
+export type SelecaoComboLoja={id:string;revisao:number;quantidade:number};
+export type PromocaoAplicada={combo?:CotacaoComboLoja['combo'];promocao?:{id:string;revisao:number;nome:string;descontoBps:number;inicio:string;fim:string};bruto?:string;descontoValor?:string};
+export type CarrinhoLoja={selecaoCombo?:SelecaoComboLoja;comboPortal?:CotacaoComboLoja['combo']|null;revisao:number;total:string|null;subtotalCotado:string;pedidoMinimo:string;minimoAtingido:boolean;aviso:string;itens:({produtoId:number;embalagemId:string|null;quantidade:number;situacao:'COTADO'|'INDISPONIVEL';nome?:string;embalagemNome?:string;total?:string}&PromocaoAplicada)[]};
 export type AcompanhamentoRetiradaLoja={horarioSolicitado?:string;vagaConfirmada?:boolean;situacao:'AGUARDANDO_CONFIRMACAO'|'EM_PREPARACAO'|'PRONTO_RETIRADA'|'RETIRADO'|'PRAZO_ENCERRADO'|'CANCELADO'|'INDISPONIVEL';local:string;prontoEm:string|null;retirarAte:string|null};
 export type NotificacaoLoja={id:string;pedidoId:string;tipo:string;criadoEm:string;lidaEm:string|null;mensagem:string};
 export type NotificacoesLoja=Pagina<NotificacaoLoja>&{naoLidas:number};
@@ -61,6 +62,7 @@ export function portalLoja(slug:string,token?:string){
   foto:(id:number,signal?:AbortSignal)=>http.get<Blob>(base+'/catalogo/'+id+'/foto',{headers,signal,responseType:'blob'}).then(r=>r.data),
   carrinho:(signal?:AbortSignal)=>get<CarrinhoLoja>('/carrinho',signal),
   salvarCarrinho:(revisao:number,itens:LinhaCarrinho[])=>http.patch<CarrinhoLoja>(base+'/carrinho',{revisao,itens},{headers}).then(r=>r.data),
+  selecionarCombo:(revisaoCarrinho:number,selecao:SelecaoComboLoja)=>http.patch<CarrinhoLoja>(base+'/carrinho/combo',{revisaoCarrinho,selecao},{headers}).then(r=>r.data),
   revisar:(d:FinalizacaoLoja)=>http.post<RevisaoLoja>(base+'/carrinho/revisar',d,{headers}).then(r=>r.data),
   enviar:(d:FinalizacaoLoja,chave:string,confirmacao:string)=>http.post<EnvioLoja>(base+'/carrinho/enviar',{...d,chave,confirmacao},{headers}).then(r=>r.data),
   notificacoes:(pagina:number,signal?:AbortSignal,limite=20)=>get<NotificacoesLoja>('/notificacoes',signal,{pagina,limite}),
