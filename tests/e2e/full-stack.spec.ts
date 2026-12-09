@@ -1077,7 +1077,16 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   expect(consultaFicha.status()).toBe(200);
   expect(await consultaFicha.json()).toEqual(expect.arrayContaining([expect.objectContaining({numeroLote:'LOTE-QA-2026',quantidade:12,fornecedor:null})]));
   await a.goto('/'+SLUG+'/produtos');
+  const consultaPaginada=a.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==='/produtos/gestao/paginados'&&u.searchParams.get('q')===loteFicha.produto.nome&&r.request().method()==='GET';});
   await a.getByRole('textbox',{name:'Buscar produtos'}).fill(loteFicha.produto.nome);
+  const paginaProdutos=await consultaPaginada;
+  expect(paginaProdutos.status()).toBe(200);
+  const corpoPagina=await paginaProdutos.json();
+  expect(corpoPagina.limite).toBe(8);
+  expect(corpoPagina.itens.length).toBeLessThanOrEqual(8);
+  expect(corpoPagina.itens).toEqual(expect.arrayContaining([expect.objectContaining({id:loteFicha.produtoId})]));
+  expect(corpoPagina.resumo.total).toBeGreaterThanOrEqual(corpoPagina.total);
+  await expect(a.getByRole('region',{name:'Resumo dos produtos'})).toBeVisible();
   await a.getByRole('button',{name:'Abrir '+loteFicha.produto.nome,exact:true}).click();
   const secoesProduto=a.getByRole('navigation',{name:'Seções da ficha'});
   await expect(secoesProduto.getByRole('button')).toHaveCount(4);

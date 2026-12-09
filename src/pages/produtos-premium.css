@@ -143,3 +143,9 @@
 /* Compact stock position, only in the stock tab. */
 .bp-posicao-ficha{border-top:1px solid var(--bp-line)}
 .bp-posicao-ficha .bp-note{padding:4px 0;text-align:left}
+
+/* UX09 — product registry uses real backend pagination, compact global summary. */
+.bp-compact-list-summary{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;border:1px solid #343d46;border-radius:7px;padding:9px 12px}
+.bp-compact-list-summary>div{display:flex;gap:8px;align-items:baseline;min-width:0}
+.bp-compact-list-summary span{font-size:12px;color:#aab7c3}
+.bp-compact-list-summary strong{font-weight:750;font-variant-numeric:tabular-nums}

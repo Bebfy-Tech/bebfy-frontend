@@ -5,7 +5,7 @@ import {EmbalagensProduto} from '../components/EmbalagensProduto';
 import {HistoricoPrecosProduto} from '../components/HistoricoPrecosProduto';
 import { unidadesApi } from '../services/unidades';
 import type { Unidade } from '../services/unidades';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronLeft, ChevronRight, Clock, Eye, Grid2X2, Package, Pencil, Plus, RefreshCcw, Save, Search, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { hasModule } from '../services/moduleAccess';
@@ -16,17 +16,16 @@ import { dinheiro, dataBR, mensagemErro, MoneyInput, Modal, Notice } from '../co
 import { ProdutoFoto } from '../components/ProdutoFoto';
 import './produtos-premium.css';
 import {useUnsavedChanges} from '../components/useUnsavedChanges';
-import {lotStatus} from '../services/lotDates';
 
 const campos=definicoes.produtos.fields;
 const metadados={marca:120,fabricante:160,grupo:120,subgrupo:120,descricaoComplementar:2000,ncm:8,cest:7} as const;
 const limite=(key:string)=>metadados[key as keyof typeof metadados];
 type Filtro='todos'|'ativos'|'inativos'|'baixo'|'validade';
+type PaginaProdutos={itens:Linha[];total:number;pagina:number;limite:number;resumo:{total:number;ativos:number;estoqueBaixo:number;proximosVencimento:number}};
 type Aba='identificacao'|'comercial'|'estoque'|'historico';
 type HistoricoAba='movimentos'|'precos'|'gerencial';
 const num=(v:unknown)=>Number(v)||0;
 const baixo=(p:Linha)=>Boolean(p.ativo)&&num(p.estoqueAtual)<=num(p.estoqueMinimo);
-const vencendo=(p:Linha)=>Boolean(p.ativo)&&Array.isArray(p.lotes)&&p.lotes.some((l:Linha)=>lotStatus(l)==='avencer');
 const margem=(p:Linha|Valores)=>num(p.precoVendaVarejo)>0?(num(p.precoVendaVarejo)-num(p.precoCusto))/num(p.precoVendaVarejo)*100:null;
 const percent=(v:number|null)=>v===null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
 const inicial=():Valores=>Object.fromEntries(campos.map(c=>[c.key,c.type==='checkbox'?false:c.key==='unidadeMedida'?'UN':c.key==='fardoQuantidade'?1:'']));
@@ -111,7 +110,8 @@ export function ProdutosPage(){
  const fichaAtiva=gestorFicha&&(comprasFicha||varejoFicha);
  const lotesAtivos=hasModule(modules,'ESTOQUE_LOTES');
  const cascosAtivos=hasModule(modules,'VASILHAMES_RETORNAVEIS');
- const [items,setItems]=useState<Linha[]>([]),[categories,setCategories]=useState<Linha[]>([]),[unidades,setUnidades]=useState<Unidade[]>([]);
+ const [resultado,setResultado]=useState<PaginaProdutos|null>(null),[categories,setCategories]=useState<Linha[]>([]),[unidades,setUnidades]=useState<Unidade[]>([]);
+ const [rev,setRev]=useState(0),[listaErro,setListaErro]=useState(''),[refsLoading,setRefsLoading]=useState(true),[refsError,setRefsError]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[erro,setErro]=useState(''),[success,setSuccess]=useState('');
  const [busca,setBusca]=useState(''),[filtro,setFiltro]=useState<Filtro>('todos'),[categoria,setCategoria]=useState(''),[ordem,setOrdem]=useState('nome');
  const [page,setPage]=useState(1),[size,setSize]=useState(8);
@@ -122,20 +122,33 @@ export function ProdutosPage(){
  const {requestExit,confirmation}=useUnsavedChanges(dirty,busy);
  const [catalogo,setCatalogo]=useState(false);
  const [massa,setMassa]=useState<'editar'|'cadastrar'|null>(null);
+ const [massaItens,setMassaItens]=useState<Linha[]|null>(null),[massaErro,setMassaErro]=useState(''),[massaRev,setMassaRev]=useState(0);
  const [target,setTarget]=useState<Linha|null>(null);
  const [history,setHistory]=useState<Linha[]>([]),[historyLoading,setHistoryLoading]=useState(false),[historyError,setHistoryError]=useState('');
- const load=useCallback(async()=>{setLoading(true);setErro('');try{
-  const [p,c,u]=await Promise.all([recursoApi.listar(canManage?'/produtos/gestao':'/produtos'),recursoApi.listar('/categorias'),canManage?unidadesApi.listar():Promise.resolve([])]);setItems(p);setCategories(c);setUnidades(u);
- }catch(e){setErro(mensagemErro(e));}finally{setLoading(false);}},[canManage]);
- useEffect(()=>{void load();},[load]);
- useEffect(()=>{setPage(1);},[busca,filtro,categoria,ordem,size]);
- useEffect(()=>{if(!lotesAtivos&&filtro==='validade')setFiltro('todos');},[lotesAtivos,filtro]);
- const filtered=useMemo(()=>items.filter(p=>{
-  if(filtro==='ativos'&&!p.ativo||filtro==='inativos'&&p.ativo||filtro==='baixo'&&!baixo(p)||filtro==='validade'&&!vencendo(p))return false;
-  if(categoria&&String(p.categoriaId)!==categoria)return false;
-  return [p.nome,p.id,p.codigoBarras,p.marca,p.fabricante,p.grupo,p.subgrupo,p.ncm,p.cest].some(v=>String(v??'').toLocaleLowerCase('pt-BR').includes(busca.toLocaleLowerCase('pt-BR').trim()));
- }).sort((a,b)=>ordem==='estoque'?num(a.estoqueAtual)-num(b.estoqueAtual):ordem==='recentes'?String(b.criadoEm).localeCompare(String(a.criadoEm)):String(a.nome).localeCompare(String(b.nome),'pt-BR')),[items,busca,filtro,categoria,ordem]);
- const pages=Math.max(1,Math.ceil(filtered.length/size)),current=Math.min(page,pages),rows=filtered.slice((current-1)*size,current*size);
+ const load=useCallback(async()=>{setRev(v=>v+1);},[]);
+ useEffect(()=>{
+  let alive=true;setRefsLoading(true);setRefsError('');
+  Promise.all([recursoApi.listar('/categorias'),canManage?unidadesApi.listar():Promise.resolve([])]).then(([c,u])=>{if(alive){setCategories(c);setUnidades(u);}}).catch(e=>{if(alive)setRefsError(mensagemErro(e));}).finally(()=>{if(alive)setRefsLoading(false);});
+  return()=>{alive=false;};
+ },[canManage,rev,user?.id]);
+ const filtroEfetivo=(!lotesAtivos&&filtro==='validade'||!canManage&&filtro==='inativos')?'todos':filtro;
+ useEffect(()=>{if(filtro!==filtroEfetivo){setFiltro(filtroEfetivo);setPage(1);}},[filtro,filtroEfetivo]);
+ useEffect(()=>{
+  const controller=new AbortController();let alive=true;setLoading(true);setListaErro('');setResultado(null);
+  const timer=window.setTimeout(()=>{
+   api.get<PaginaProdutos>(canManage?'/produtos/gestao/paginados':'/produtos/paginados',{params:{pagina:page,limite:size,q:busca.trim(),filtro:filtroEfetivo,categoria,ordem},signal:controller.signal})
+    .then(r=>{if(alive)setResultado(r.data);}).catch(e=>{if(alive&&!controller.signal.aborted)setListaErro(mensagemErro(e));}).finally(()=>{if(alive)setLoading(false);});
+  },180);
+  return()=>{alive=false;window.clearTimeout(timer);controller.abort();};
+ },[canManage,user?.id,page,size,busca,filtroEfetivo,categoria,ordem,rev]);
+ useEffect(()=>{
+  setMassaItens(null);setMassaErro('');
+  if(massa!=='editar'||!canManage)return;
+  const controller=new AbortController();let alive=true;
+  api.get<Linha[]>('/produtos/gestao',{signal:controller.signal}).then(r=>{if(alive)setMassaItens(r.data);}).catch(e=>{if(alive&&!controller.signal.aborted)setMassaErro(mensagemErro(e));});
+  return()=>{alive=false;controller.abort();};
+ },[massa,canManage,user?.id,massaRev]);
+ const total=resultado?.total??0,pages=Math.max(1,Math.ceil(total/size)),current=resultado?.pagina??1,rows=resultado?.itens??[];
  function open(p?:Linha){const initial=p?draftOf(p):{...inicial(),unidadeMedidaId:unidades.find(u=>u.ativo&&u.sigla==='UN')?.id??'',unidadeEmbalagemId:''};setSelected(p??null);setDraft(initial);setBaseline(JSON.stringify(initial));setAba('identificacao');setHistoricoAba('movimentos');setErro('');setSuccess('');setHistory([]);setHistoryError('');}
  function close(){requestExit(()=>{setDraft(null);setSelected(null);setErro('');setSuccess('');});}
  const id=selected?.id;
@@ -175,7 +188,7 @@ export function ProdutosPage(){
   setTarget(null);await load();
  }catch(e){setErro(mensagemErro(e));}finally{setBusy(false);}}
  const fields=(keys:string[])=>keys.map(key=>campos.find(c=>c.key===key)).filter((c):c is Campo=>Boolean(c)).filter(c=>c.key!=='retornavel'||cascosAtivos).map(c=><ProductField key={c.key} campo={c} draft={draft!} categories={categories} change={change} disabled={!editable||busy||Boolean(selected&&c.key==='estoqueAtual')}/>);
- const summary=[{n:'Total de produtos',v:items.length,Icon:Package,c:'mint'},{n:'Produtos ativos',v:items.filter(p=>p.ativo).length,Icon:ShoppingCart,c:'mint'},{n:'Estoque baixo',v:items.filter(baixo).length,Icon:AlertTriangle,c:'amber'},...(lotesAtivos?[{n:'Próx. do vencimento',v:items.filter(vencendo).length,Icon:CalendarClock,c:'red'}]:[])];
+ const summary=[{n:'Total de produtos',v:resultado?.resumo.total},{n:'Produtos ativos',v:resultado?.resumo.ativos},{n:'Estoque baixo',v:resultado?.resumo.estoqueBaixo},...(lotesAtivos?[{n:'Próx. do vencimento',v:resultado?.resumo.proximosVencimento}]:[])];
  return <div className="bp-page">
  <Notice message={erro} onClose={()=>setErro('')}/><Notice message={success} success onClose={()=>setSuccess('')}/>
  {draft?<form className="bp-ficha" onSubmit={save}>
@@ -210,14 +223,15 @@ export function ProdutosPage(){
   <footer className="bp-ficha-footer"><span className="bf-dirty-label" role="status">{dirty?'Alterações não salvas':''}</span><button type="button" className="bp-secondary" onClick={close} disabled={busy}><X size={17}/>{editable?'Cancelar':'Voltar'}</button>{editable&&<button type="submit" className="bp-primary" disabled={busy}><Save size={18}/>{busy?'Salvando...':'Salvar produto'}</button>}</footer>
  </form>:<>
   <header className="bp-title"><span className="bp-title-icon"><Package size={26}/></span><div><h1>Produtos</h1><p>Cadastre, gerencie seus produtos, preços, estoque e lotes.</p></div><button type="button" className="bp-secondary bp-refresh" disabled={loading} onClick={()=>void load()} aria-label="Atualizar produtos"><RefreshCcw size={17}/></button></header>
-  <div className="bp-kpis">{summary.map(k=><div className="bp-panel bp-kpi" key={k.n}><span className={'bp-kpi-icon '+k.c}><k.Icon size={26}/></span><div><small>{k.n}</small><strong>{loading?'—':k.v.toLocaleString('pt-BR')}</strong></div></div>)}</div>
-  <div className="bp-toolbar"><label className="bp-search"><Search size={19}/><input placeholder="Buscar nome, código, marca, grupo ou NCM..." aria-label="Buscar produtos" value={busca} onChange={e=>setBusca(e.target.value)}/></label><div className="bp-filters">{([{key:'todos',label:'Todos',Icon:Grid2X2},{key:'ativos',label:'Ativos',Icon:Check},...(canManage?[{key:'inativos',label:'Inativos',Icon:X} as const]:[]),{key:'baixo',label:'Estoque baixo',Icon:AlertTriangle},...(lotesAtivos?[{key:'validade',label:'Próx. vencimento',Icon:CalendarClock} as const]:[])] as const).map(f=><button key={f.key} type="button" className="bp-secondary" aria-pressed={filtro===f.key} onClick={()=>setFiltro(f.key)}><f.Icon size={15}/>{f.label}</button>)}</div>{canManage&&<><button type="button" className="bp-secondary" onClick={()=>setCatalogo(true)}>Buscar no catálogo Bebfy</button><button type="button" className="bp-secondary" onClick={()=>setMassa('editar')}>Editar em massa</button><button type="button" className="bp-secondary" onClick={()=>setMassa('cadastrar')}>Cadastrar em massa</button><button type="button" className="bp-primary" onClick={()=>open()}><Plus size={19}/> Novo produto</button></>}</div>
-  <div className="bp-selects"><label className="bp-field"><span>Categoria</span><select value={categoria} onChange={e=>setCategoria(e.target.value)}><option value="">Todas as categorias</option>{categories.map(c=><option key={String(c.id)} value={String(c.id)}>{show(c.nome)}</option>)}</select></label><label className="bp-field"><span>Ordenar por</span><select value={ordem} onChange={e=>setOrdem(e.target.value)}><option value="nome">Nome (A – Z)</option><option value="recentes">Mais recentes</option><option value="estoque">Menor estoque</option></select></label></div>
-  <section className="bp-panel bp-list"><div className="bp-table-wrap"><table><thead><tr>{['Produto','Cód. interno','Cód. barras','Categoria','Custo (R$)','Varejo (R$)','Atacado (R$)','Margem','Estoque','Est. mín.','Status','Ações'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(p=><tr key={String(p.id)}><td><button className="bp-product-link" onClick={()=>open(p)}>{p.ativo&&(!canManage||p.foto)?<ProdutoFoto produtoId={String(p.id)} editable={false}/>:<span className="bp-thumb"><Package size={22}/></span>}<span><strong title={show(p.nome)}>{show(p.nome)}</strong><small>{p.marca?show(p.marca)+' · ':''}{show(p.unidadeMedida)}{p.ml?' · '+show(p.ml)+' ml':''}</small></span></button></td><td>{show(p.id)}</td><td>{show(p.codigoBarras)}</td><td><span className="bp-category">{show(valor(p,'categoria.nome'))}</span></td><td>{dinheiro(p.precoCusto)}</td><td>{dinheiro(p.precoVendaVarejo)}</td><td>{p.precoVendaAtacado==null?'—':dinheiro(p.precoVendaAtacado)}</td><td><span className="bp-margin">{percent(margem(p))}</span></td><td>{show(p.estoqueAtual)}</td><td>{show(p.estoqueMinimo)}</td><td><span className={'bp-pill '+(!p.ativo?'inactive':baixo(p)?'warning':'active')}>● {!p.ativo?'Inativo':baixo(p)?'Estoque baixo':'Ativo'}</span></td><td><div className="bp-row-actions"><button type="button" onClick={()=>open(p)} aria-label={'Abrir '+show(p.nome)}>{canManage&&p.ativo?<Pencil size={16}/>:<Eye size={16}/>}</button>{canManage&&<button type="button" className={p.ativo?'danger':'reactivate'} onClick={()=>setTarget(p)} aria-label={(p.ativo?'Desativar ':'Reativar ')+show(p.nome)}>{p.ativo?<Trash2 size={16}/>:<Check size={16}/>}</button>}</div></td></tr>)}</tbody></table></div>{loading?<p className="bp-empty">Carregando produtos...</p>:!rows.length&&<p className="bp-empty">Nenhum produto encontrado.</p>}</section>
-  <footer className="bp-pagination"><span>Exibindo {filtered.length?(current-1)*size+1:0} a {Math.min(current*size,filtered.length)} de {filtered.length} produtos</span><div><label>Itens por página <select value={size} onChange={e=>setSize(Number(e.target.value))}>{[8,16,24].map(n=><option key={n}>{n}</option>)}</select></label><button type="button" className="bp-secondary" disabled={current<=1} onClick={()=>setPage(current-1)} aria-label="Página anterior"><ChevronLeft size={17}/></button>{Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(current-2,pages-4))+i).map(n=><button type="button" key={n} aria-current={n===current?'page':undefined} className="bp-secondary" onClick={()=>setPage(n)}>{n}</button>)}<button type="button" className="bp-secondary" disabled={current>=pages} onClick={()=>setPage(current+1)} aria-label="Próxima página"><ChevronRight size={17}/></button></div></footer>
+  <section className="bp-compact-list-summary" aria-label="Resumo dos produtos">{summary.map(k=><div key={k.n}><span>{k.n}</span><strong>{loading||k.v==null?'—':k.v.toLocaleString('pt-BR')}</strong></div>)}</section>
+  <Notice message={listaErro||refsError}/>
+  <div className="bp-toolbar"><label className="bp-search"><Search size={19}/><input placeholder="Buscar nome, código, marca, grupo ou NCM..." aria-label="Buscar produtos" maxLength={160} value={busca} onChange={e=>{setBusca(e.target.value);setPage(1);}}/></label><div className="bp-filters">{([{key:'todos',label:'Todos',Icon:Grid2X2},{key:'ativos',label:'Ativos',Icon:Check},...(canManage?[{key:'inativos',label:'Inativos',Icon:X} as const]:[]),{key:'baixo',label:'Estoque baixo',Icon:AlertTriangle},...(lotesAtivos?[{key:'validade',label:'Próx. vencimento',Icon:CalendarClock} as const]:[])] as const).map(f=><button key={f.key} type="button" className="bp-secondary" aria-pressed={filtro===f.key} onClick={()=>{setFiltro(f.key);setPage(1);}}><f.Icon size={15}/>{f.label}</button>)}</div>{canManage&&<><button type="button" className="bp-secondary" onClick={()=>setCatalogo(true)}>Buscar no catálogo Bebfy</button><button type="button" className="bp-secondary" onClick={()=>setMassa('editar')}>Editar em massa</button><button type="button" className="bp-secondary" onClick={()=>setMassa('cadastrar')}>Cadastrar em massa</button><button type="button" className="bp-primary" disabled={refsLoading||Boolean(refsError)} onClick={()=>open()}><Plus size={19}/> Novo produto</button></>}</div>
+  <div className="bp-selects"><label className="bp-field"><span>Categoria</span><select value={categoria} onChange={e=>{setCategoria(e.target.value);setPage(1);}}><option value="">Todas as categorias</option>{categories.map(c=><option key={String(c.id)} value={String(c.id)}>{show(c.nome)}</option>)}</select></label><label className="bp-field"><span>Ordenar por</span><select value={ordem} onChange={e=>{setOrdem(e.target.value);setPage(1);}}><option value="nome">Nome (A – Z)</option><option value="recentes">Mais recentes</option><option value="estoque">Menor estoque</option></select></label></div>
+  <section className="bp-panel bp-list"><div className="bp-table-wrap"><table><thead><tr>{['Produto','Cód. interno','Cód. barras','Categoria','Custo (R$)','Varejo (R$)','Atacado (R$)','Margem','Estoque','Est. mín.','Status','Ações'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(p=><tr key={String(p.id)}><td><button className="bp-product-link" onClick={()=>open(p)}>{p.ativo&&(!canManage||p.foto)?<ProdutoFoto produtoId={String(p.id)} editable={false}/>:<span className="bp-thumb"><Package size={22}/></span>}<span><strong title={show(p.nome)}>{show(p.nome)}</strong><small>{p.marca?show(p.marca)+' · ':''}{show(p.unidadeMedida)}{p.ml?' · '+show(p.ml)+' ml':''}</small></span></button></td><td>{show(p.id)}</td><td>{show(p.codigoBarras)}</td><td><span className="bp-category">{show(valor(p,'categoria.nome'))}</span></td><td>{dinheiro(p.precoCusto)}</td><td>{dinheiro(p.precoVendaVarejo)}</td><td>{p.precoVendaAtacado==null?'—':dinheiro(p.precoVendaAtacado)}</td><td><span className="bp-margin">{percent(margem(p))}</span></td><td>{show(p.estoqueAtual)}</td><td>{show(p.estoqueMinimo)}</td><td><span className={'bp-pill '+(!p.ativo?'inactive':baixo(p)?'warning':'active')}>● {!p.ativo?'Inativo':baixo(p)?'Estoque baixo':'Ativo'}</span></td><td><div className="bp-row-actions"><button type="button" onClick={()=>open(p)} aria-label={'Abrir '+show(p.nome)}>{canManage&&p.ativo?<Pencil size={16}/>:<Eye size={16}/>}</button>{canManage&&<button type="button" className={p.ativo?'danger':'reactivate'} onClick={()=>setTarget(p)} aria-label={(p.ativo?'Desativar ':'Reativar ')+show(p.nome)}>{p.ativo?<Trash2 size={16}/>:<Check size={16}/>}</button>}</div></td></tr>)}</tbody></table></div>{loading?<p className="bp-empty" role="status">Carregando produtos...</p>:!listaErro&&!rows.length&&<p className="bp-empty">Nenhum produto encontrado.</p>}</section>
+  <footer className="bp-pagination"><span>{loading?'Carregando página...':listaErro?'Consulta indisponível':('Exibindo '+(total?(current-1)*size+1:0)+' a '+Math.min(current*size,total)+' de '+total+' produtos')}</span><div><label>Itens por página <select value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1);}}>{[8,16,24].map(n=><option key={n}>{n}</option>)}</select></label><button type="button" className="bp-secondary" disabled={loading||current<=1} onClick={()=>setPage(current-1)} aria-label="Página anterior"><ChevronLeft size={17}/></button>{Array.from({length:Math.min(5,pages)},(_,i)=>Math.max(1,Math.min(current-2,pages-4))+i).map(n=><button type="button" key={n} aria-current={n===current?'page':undefined} className="bp-secondary" disabled={loading} onClick={()=>setPage(n)}>{n}</button>)}<button type="button" className="bp-secondary" disabled={loading||current>=pages} onClick={()=>setPage(current+1)} aria-label="Próxima página"><ChevronRight size={17}/></button></div></footer>
  </>}
  {catalogo&&canManage&&<Modal title="Buscar no catálogo Bebfy" wide onClose={()=>setCatalogo(false)}><CatalogoBebfy onImported={()=>void load()}/></Modal>}
- {massa&&<ProdutosMassa produtos={items} modoInicial={massa} onClose={()=>setMassa(null)} onSaved={m=>{setSuccess(m);void load()}}/>}
+ {massa&&canManage&&(massa==='cadastrar'||massaItens!==null?<ProdutosMassa produtos={massaItens??[]} modoInicial={massa} onClose={()=>setMassa(null)} onSaved={m=>{setSuccess(m);void load()}}/>:<Modal title="Edição em massa" onClose={()=>setMassa(null)}><Notice message={massaErro}/>{massaErro?<button type="button" className="bp-secondary" onClick={()=>setMassaRev(v=>v+1)}>Tentar novamente</button>:<p role="status">Carregando produtos para edição em massa...</p>}</Modal>)}
  {target&&<Modal busy={busy} title={target.ativo?'Desativar produto':'Reativar produto'} onClose={()=>{if(!busy)setTarget(null);}}><p>{target.ativo?'O produto deixará de aparecer no PDV. O histórico será preservado.':'O produto voltará a ficar disponível para operação.'}</p><p className="my-4 font-bold">{show(target.nome)}</p><Notice message={erro}/><div className="flex justify-end gap-2"><button type="button" className="bp-secondary" disabled={busy} onClick={()=>setTarget(null)}>Cancelar</button><button type="button" className="bp-primary" disabled={busy} onClick={()=>void toggle()}>Confirmar</button></div></Modal>}
  {confirmation}
  </div>;
