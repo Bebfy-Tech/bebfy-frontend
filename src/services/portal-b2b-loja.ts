@@ -2,6 +2,7 @@ import axios from 'axios';
 import type {Pagina} from './comercial';
 import type {EstudioPortal,ConfigPortal} from './portal-b2b-admin';
 import {validSlug} from './tenantUrls';
+export type CadastroCompradorLoja={nome:string;email:string;telefone?:string;tipoPessoaSolicitado:'FISICA'|'JURIDICA';nomeComercial?:string};
 export type SessaoLoja={token:string;expiraEm:string;comprador:{id:string;nome:string}};
 export type Disponibilidade='DISPONIVEL'|'INDISPONIVEL'|'SOB_CONSULTA';
 export type CategoriaLoja={id:string;nome:string};
@@ -35,6 +36,11 @@ export function portalLoja(slug:string,token?:string){
  const get=<T>(p:string,signal?:AbortSignal,params?:object)=>http.get<T>(base+p,{headers,signal,params}).then(r=>r.data);
  return {
   login:(email:string,senha:string,signal?:AbortSignal)=>http.post<SessaoLoja>(base+'/login',{email,senha},{headers,signal}).then(r=>r.data),
+  cadastrar:(d:CadastroCompradorLoja)=>http.post<{mensagem:string}>(base+'/cadastro',d,{headers}).then(r=>r.data),
+  reenviarConfirmacao:(email:string)=>http.post<{mensagem:string}>(base+'/confirmacao/reenviar',{email},{headers}).then(r=>r.data),
+  solicitarRecuperacao:(email:string)=>http.post<{mensagem:string}>(base+'/recuperacao/solicitar',{email},{headers}).then(r=>r.data),
+  confirmarEmail:(token:string,senha:string)=>http.post<{confirmado:boolean}>(base+'/confirmacao',{token,senha},{headers}).then(r=>r.data),
+  redefinirSenha:(token:string,senha:string)=>http.post<{redefinida:boolean}>(base+'/recuperacao/confirmar',{token,senha},{headers}).then(r=>r.data),
   logout:()=>http.post(base+'/logout',{}, {headers}).then(r=>r.data),
   visual:(signal?:AbortSignal)=>get<VisualLoja>('/visual',signal),
   catalogo:(pagina:number,q:string,categoriaId:string,signal?:AbortSignal)=>get<CatalogoLoja>('/catalogo',signal,{pagina,limite:12,q,categoriaId}),
