@@ -13,6 +13,11 @@ export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string
 export type PedidoLoja={revisao:number;id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
 export type DetalheLoja=PedidoLoja&{enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
 export type FinanceiroLoja={credito:{autorizado:boolean;modalidade:string;limite:string|null;disponivel:string|null;prazoDias:number};pendencias:{titulos:string;vencidos:string;fiado:string;comprometido:string};aviso:string};
+export type TituloLoja={id:string;valor:string;valorBaixado:string;saldo:string;status:string;dataVencimento:string;dataRecebimento:string|null;vencido:boolean};
+export type PagamentoLoja={id:string;tituloId:string;principal:string;juros:string;multa:string;desconto:string;valorLiquido:string;forma:string;criadoEm:string;estornoDeId:string|null;situacao:'REGISTRADO'|'ESTORNADO'|'ESTORNO';comprovanteDisponivel:boolean};
+export type ComprovanteLoja={tipo:'COMPROVANTE_REGISTRO_RECEBIMENTO';referencia:string;emitidoEm:string;distribuidora:string;cliente:string|null;pagamento:PagamentoLoja;titulo:TituloLoja;aviso:string};
+export type RetornaveisLoja={total:number;naoClassificados:number;itens:{tipoVasilhameId:number;nome:string;quantidade:number}[];referenciaEm:string};
+export type FinanceiroPedidoLoja={pedidoId:string;statusPedido:string;totalPedido:string;titulo:TituloLoja|null};
 export type LinhaCarrinho={produtoId:number;embalagemId:string|null;quantidade:number};
 export type FinalizacaoLoja={revisao:number;enderecoId:string;pagamento:'AVISTA'|'PRAZO';observacao:string|null};
 export type RevisaoLoja={revisao:number;confirmacao:string;itens:CarrinhoLoja['itens'];total:string;endereco:{id:string;nome:string;endereco:string};pagamento:'AVISTA'|'PRAZO';observacao:string|null;aviso:string};
@@ -48,6 +53,11 @@ export function portalLoja(slug:string,token?:string){
   salvarEndereco:(d:DadosEnderecoLoja,id?:string)=> (id?http.patch(base+'/enderecos/'+encodeURIComponent(id),d,{headers}):http.post(base+'/enderecos',d,{headers})).then(r=>r.data),
   inativarEndereco:(id:string,revisao:number)=>http.patch(base+'/enderecos/'+encodeURIComponent(id)+'/inativar',{revisao},{headers}).then(r=>r.data),
   enderecos:(signal?:AbortSignal)=>get<EnderecosLoja>('/enderecos',signal),
-  financeiro:(signal?:AbortSignal)=>get<FinanceiroLoja>('/financeiro',signal)
+  financeiro:(signal?:AbortSignal)=>get<FinanceiroLoja>('/financeiro',signal),
+  titulos:(pagina:number,signal?:AbortSignal)=>get<Pagina<TituloLoja>>('/financeiro/titulos',signal,{pagina,limite:20}),
+  pagamentos:(pagina:number,signal?:AbortSignal,pedidoId?:string)=>get<Pagina<PagamentoLoja>>(pedidoId?'/pedidos/'+encodeURIComponent(pedidoId)+'/pagamentos':'/financeiro/pagamentos',signal,{pagina,limite:20}),
+  comprovante:(id:string,signal?:AbortSignal,pedidoId?:string)=>get<ComprovanteLoja>((pedidoId?'/pedidos/'+encodeURIComponent(pedidoId):'/financeiro')+'/comprovantes/'+encodeURIComponent(id),signal),
+  retornaveis:(signal?:AbortSignal)=>get<RetornaveisLoja>('/financeiro/retornaveis',signal),
+  financeiroPedido:(id:string,signal?:AbortSignal)=>get<FinanceiroPedidoLoja>('/pedidos/'+encodeURIComponent(id)+'/financeiro',signal)
  };
 }
