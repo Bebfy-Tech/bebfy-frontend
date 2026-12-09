@@ -10,7 +10,8 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  const now=new Date().toISOString(),futuro=new Date(Date.now()+86400000).toISOString();
  const marca={empresaId:1,nomeFantasia:'Distribuidora QA',slug,subdominio:slug,corPrincipal:'#32DCA0',corSecundaria:'#18212A',tema:'ESCURO',logoBase64:null,usarLogoImpressao:false,aparencia:null,ativos:{}};
  const snapshot={modalidade:'RETIRADA',revisao:1,regiaoId:null,regiaoNome:null,cep:null,endereco:'Rua QA, 1',subtotalProdutos:'10',frete:'0',total:'10',preparacaoRetiradaMinutos:30,horarioRetiradaSolicitado:horario};
- const item={produtoId:1,embalagemId:null,nome:'Produto QA',embalagemNome:'Unidade',quantidade:2,situacao:'COTADO',total:'10'};
+ const promocao={id:'promo-qa',revisao:1,nome:'Oferta QA',descontoBps:2000,inicio:dia,fim:dia};
+ const item={produtoId:1,embalagemId:null,nome:'Produto QA',embalagemNome:'Unidade',quantidade:2,situacao:'COTADO',total:'10',bruto:'12.5',descontoValor:'2.5',promocao};
  let enviado=false,lidaEm:string|null=null,nome:string|null=null,revisao=3,codigo='A1B2C3D4E5F6',retirarAte=futuro;
  const chamadas:string[]=[];
  const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':'authorization,content-type,x-tenant','cache-control':'private, no-store'};
@@ -30,6 +31,8 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
   expect(req.headers().authorization).toBe('Bearer '+token);
   if(path==='/visual'){await reply({marca,configuracao:{tema:'HERDAR',titulo:'Loja de homologação',subtitulo:'Compras de teste',corPrincipal:null,banners:[],exibirRecompra:true}});return}
   if(path==='/entrega'){await reply({revisao:1,entregaAtiva:false,retiradaAtiva:true,enderecoRetirada:snapshot.endereco,horariosEntrega:[],horariosRetirada:[],instrucoes:'',regiao:null,cepConsultado:null,aviso:'Condições de teste',agendamentoRetiradaAtivo:true,horariosSolicitaveis:[horario],preparacaoRetiradaMinutos:30});return}
+  if(path==='/categorias'){await reply(pagina([]));return}
+  if(path==='/catalogo'){const produto={id:1,nome:'Produto QA',marca:null,unidadeMedida:'UN',portalDescricao:null,portalDestaque:false,categoria:null,temFoto:false,disponibilidade:'DISPONIVEL',embalagens:[]};await reply({...pagina([{...produto,faixas:[{minimoUnidades:2,precoUnitario:'6.25',promocao:{nome:'Oferta QA',descontoBps:2000,fim:dia,bruto:'12.5',total:'10',economia:'2.5'}}]},{...produto,id:2,nome:'Oferta bloqueada QA',faixas:[{minimoUnidades:1,precoUnitario:'8',promocaoIndisponivel:true}]}],12),pedidoMinimo:'0',aviso:'Cotação QA'});return}
   if(path==='/enderecos'){await reply({revisao:0,itens:[]});return}
   if(path==='/carrinho'){await reply({revisao:1,total:enviado?'0':'10',subtotalCotado:enviado?'0':'10',pedidoMinimo:'0',minimoAtingido:!enviado,aviso:'Cotação QA',itens:enviado?[]:[item]});return}
   if(path==='/carrinho/revisar'||path==='/carrinho/enviar'){
@@ -55,8 +58,19 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  await expect(page.getByRole('heading',{name:'Loja de homologação'})).toBeVisible();
  const nav=page.getByRole('navigation',{name:'Navegação da loja'});
  await expect(nav.getByRole('button')).toHaveCount(5);
+ await nav.getByRole('button',{name:'Catálogo',exact:true}).click();
+ const oferta=page.locator('.pl-product').filter({has:page.getByRole('heading',{name:'Produto QA',exact:true})});
+ await expect(oferta.getByText('20% OFF',{exact:true})).toBeVisible();
+ await expect(oferta.locator('.pl-offer-price del')).toHaveText(/12,50/);
+ await expect(oferta.locator('.pl-offer-price strong')).toHaveText(/10,00/);
+ const bloqueada=page.locator('.pl-product').filter({has:page.getByRole('heading',{name:'Oferta bloqueada QA',exact:true})});
+ await expect(bloqueada.getByText('Oferta indisponível. Consulte a loja.')).toBeVisible();
+ await expect(bloqueada.locator('.pl-offer-tag')).toHaveCount(0);
+ await testInfo.attach('portal-ofertas-'+testInfo.project.name,{body:await page.screenshot(),contentType:'image/png'});
  await nav.getByRole('button',{name:'Carrinho',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Meu carrinho',exact:true})).toBeVisible();
+ await expect(page.locator('.pl-promo-aplicada')).toContainText('Oferta QA');
+ await expect(page.locator('.pl-promo-aplicada')).toContainText(/2,50/);
  await expect(page.getByLabel('Modalidade',{exact:true})).toBeVisible();
  await page.getByLabel('Modalidade',{exact:true}).selectOption('RETIRADA');
  await page.getByLabel('Dia',{exact:true}).selectOption(dia);
@@ -64,6 +78,7 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  await page.getByLabel('Horário de preferência (Brasília)').selectOption('10:30');
  await page.getByRole('button',{name:'Revisar pedido',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Revisar pedido',exact:true})).toBeVisible();
+ await expect(page.locator('.pl-promo-aplicada')).toContainText('Oferta QA');
  await expect(page.getByText('Sem cobrança',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Confirmar e enviar pedido'}).click();
  await expect(page.getByRole('heading',{name:'Pedido enviado'})).toBeVisible();
@@ -76,6 +91,7 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  await expect(page.getByRole('heading',{name:'Notificações',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Consultar pedido'}).click();
  await expect(page.locator('.pl-retirada-code strong')).toHaveText('A1B2 C3D4 E5F6');
+ await expect(page.locator('.pl-promo-aplicada')).toContainText('Oferta QA');
  await expect(sino).toHaveAccessibleName('Notificações (0 não lidas)');
  await page.getByLabel('Nome completo da pessoa autorizada').fill('Pessoa QA');
  page.once('dialog',d=>d.accept());
