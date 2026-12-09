@@ -49,3 +49,26 @@
 @media(max-width:1100px){.vs-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.vs-kpi{min-height:72px;}.vs-kpi strong{font-size:21px;}}
 @media(max-width:620px){.vs-page{gap:9px;}.vs-kpi{gap:7px;padding:9px;}.vs-icon{width:32px;height:32px;}.vs-icon svg{width:18px;}.vs-kpi strong{font-size:17px;}.vs-list-title small{display:none;}.vs-pagination>div{flex-wrap:wrap;}.vs-detail-meta{grid-template-columns:repeat(2,minmax(0,1fr));}.vs-detail-bottom{grid-template-columns:1fr;}}
 @media print{body:has(.vs-receipt) .vs-receipt{position:absolute!important;top:0!important;left:0!important;width:100%!important;max-width:none!important;margin:0!important;color:#000!important;background:#fff!important;}}
+
+/* UX05 — compact sales registry and operational sale detail. */
+.vs-list-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 24px;padding:9px 12px;border:1px solid var(--vs-line);border-radius:7px}
+.vs-list-summary>div{display:flex;align-items:baseline;gap:8px}
+.vs-list-summary span{font-size:12px;color:var(--vs-muted)}
+.vs-list-summary strong{font-weight:750;font-variant-numeric:tabular-nums}
+.vs-modal{gap:10px;min-width:0}
+.vs-modal .vs-detail-head{background:#1b2228;border-color:#343b43;padding:10px 12px}
+.vs-modal .vs-detail-head small{color:#aab7c3}
+.vs-modal .vs-detail-head strong{font-size:23px;color:#eff3f6}
+.vs-compact-meta{margin:0}
+.vs-compact-meta>div{padding:8px}
+.vs-compact-meta dt{font-size:11px;color:#aab7c3}
+.vs-compact-meta dd{margin:3px 0 0;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.vs-items-scroll{max-height:240px;border:1px solid #343b43;border-radius:6px}
+.vs-modal .vs-table{min-width:440px}
+.vs-modal .vs-table td{padding:8px}
+.vs-detail-extra{border:1px solid #343b43;border-radius:7px;padding:9px 11px;min-width:0}
+.vs-detail-extra summary{cursor:pointer;font-size:12px;font-weight:650}
+.vs-detail-extra[open]>.vs-compact-meta,.vs-detail-extra[open]>.vs-table-scroll{margin-top:8px}
+.vs-detail-extra .vs-note{font-size:11px;line-height:1.5;color:#aab7c3;margin:8px 0}
+.vs-modal .vs-detail-bottom section{min-width:0;padding:10px}
+@media(max-width:620px){.vs-list-summary{gap:6px 14px}.vs-compact-meta{grid-template-columns:minmax(0,1fr)}.vs-modal .vs-detail-head strong{font-size:20px}}
