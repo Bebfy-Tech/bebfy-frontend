@@ -52,7 +52,7 @@ export function portalLoja(slug:string,token?:string){
   logout:()=>http.post(base+'/logout',{}, {headers}).then(r=>r.data),
   visual:(signal?:AbortSignal)=>get<VisualLoja>('/visual',signal),
   entrega:(cep:string,signal?:AbortSignal)=>get<CondicoesEntregaLoja>('/entrega',signal,cep?{cep}:undefined),
-  catalogo:(pagina:number,q:string,categoriaId:string,signal?:AbortSignal)=>get<CatalogoLoja>('/catalogo',signal,{pagina,limite:12,q,categoriaId}),
+  catalogo:(pagina:number,q:string,categoriaId:string,signal?:AbortSignal,somenteOfertas=false)=>get<CatalogoLoja>('/catalogo',signal,{pagina,limite:12,q,categoriaId,somenteOfertas}),
   categorias:(pagina:number,signal?:AbortSignal)=>get<Pagina<CategoriaLoja>>('/categorias',signal,{pagina,limite:30}),
   foto:(id:number,signal?:AbortSignal)=>http.get<Blob>(base+'/catalogo/'+id+'/foto',{headers,signal,responseType:'blob'}).then(r=>r.data),
   carrinho:(signal?:AbortSignal)=>get<CarrinhoLoja>('/carrinho',signal),
