@@ -14,7 +14,7 @@ export const operacaoApi={
  confirmarCarregamento:(p:PreviaExpedicao,linhas:LinhaCarga[])=>api.post('/atacado/operacao/'+encodeURIComponent(p.id)+'/carregamento',{revisao:p.revisao,linhas}).then(r=>r.data),
  prepararRecebimento:(p:PreviaExpedicao)=>api.post<ContaExpedicao>('/atacado/operacao/'+encodeURIComponent(p.id)+'/recebimento',{revisao:p.revisao}).then(r=>r.data),
  expedir:(p:PreviaExpedicao)=>api.post('/atacado/operacao/'+encodeURIComponent(p.id)+'/expedir',{revisao:p.revisao}).then(r=>r.data),
- retirar:(p:PreviaExpedicao,recebedor:string)=>api.post('/atacado/operacao/'+encodeURIComponent(p.id)+'/retirada',{revisao:p.revisao,recebedor,confirmacaoPresencial:true}).then(r=>r.data),
+ retirar:(p:PreviaExpedicao,recebedor:string,codigo:string)=>api.post('/atacado/operacao/'+encodeURIComponent(p.id)+'/retirada',{revisao:p.revisao,recebedor,confirmacaoPresencial:true,codigo}).then(r=>r.data),
  previaExpedicao:(id:string)=>api.get<PreviaExpedicao>('/atacado/operacao/'+encodeURIComponent(id)+'/expedicao').then(r=>r.data),
  fila:(pagina=1)=>api.get<Pagina<PedidoOperacional>>('/atacado/operacao',{params:{pagina}}).then(r=>r.data),
  agir:(p:PedidoOperacional,acao:AcaoOperacional,extra:{linhas?:{id:string;quantidade:number}[];motivo?:string}={})=>api.post<{id:string;faseOperacional:FaseOperacional;revisao:number}>('/atacado/operacao/'+encodeURIComponent(p.id)+'/acao',{revisao:p.revisao,acao,...extra}).then(r=>r.data)

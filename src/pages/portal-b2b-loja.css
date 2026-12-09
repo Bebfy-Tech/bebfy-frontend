@@ -11,3 +11,5 @@
 .pl-form label small[role=status]{display:block;font-size:12px;line-height:1.4}
 
 .pl-retirada{display:flex;flex-direction:column;gap:6px;border:1px solid var(--pl-line);border-radius:10px;padding:12px;background:var(--pl-bg);font-size:13px;line-height:1.45}.pl-retirada strong{font-size:15px}.pl-retirada-ready{border-inline-start:4px solid var(--pl-accent)}.pl-retirada small{color:var(--pl-muted)}
+
+.pl-retirada-code{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--pl-accent);border-radius:10px;padding:14px;text-align:center}.pl-retirada-code strong{font-family:ui-monospace,monospace;font-size:clamp(18px,5vw,26px);letter-spacing:.1em;color:var(--pl-text);overflow-wrap:anywhere}.pl-retirada-code p{font-size:12px;color:var(--pl-muted)}
