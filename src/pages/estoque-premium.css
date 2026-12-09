@@ -61,3 +61,11 @@
 .es-inventory-footer small{color:var(--es-muted)}
 .es-inventory>.es-table-scroll{max-height:calc(100dvh - 420px);min-height:140px}
 @media(max-width:700px){.es-inventory>.es-table-scroll{max-height:none}.es-inventory-actions{justify-content:flex-start}}
+
+/* UX06 — operational density: more space for inventory tables. */
+.es-compact-summary,.es-inventory-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;border:1px solid var(--es-line);border-radius:7px;padding:9px 12px}
+.es-compact-summary>div,.es-inventory-summary>div{display:flex;align-items:baseline;gap:8px;padding:0;border:0;background:transparent;min-width:0}
+.es-compact-summary span,.es-inventory-summary small{font-size:11px;color:var(--es-muted)}
+.es-compact-summary strong,.es-inventory-summary strong{font-size:13px;font-weight:750;font-variant-numeric:tabular-nums}
+.es-page .es-tabs{gap:0;border:1px solid var(--es-line);border-radius:7px;overflow:hidden}
+.es-page .es-tabs button{border-radius:0;min-height:39px;min-width:0;flex:1 1 120px}

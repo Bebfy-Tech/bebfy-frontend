@@ -187,6 +187,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
     expect(p).toBeTruthy();expect(f).toBeTruthy();
     await a.goto('/'+SLUG+'/compras');
     await expect(a.getByRole('heading',{name:'Gestão de Compras',exact:true})).toBeVisible();
+    await expect(a.getByRole('region',{name:'Resumo de compras'})).toBeVisible();
     await a.getByRole('button',{name:'Cotações',exact:true}).click();
     await a.getByRole('button',{name:'Nova cotação',exact:true}).click();
     const nova=a.getByRole('dialog',{name:'Nova cotação'});
@@ -1101,6 +1102,8 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   expect(stockBefore).toBeDefined();
   await a.goto('/'+SLUG+'/estoque');
   await expect(a.getByRole('heading', { name: 'Gestão de Estoque e Inventário' })).toBeVisible();
+  await expect(a.getByRole('region',{name:'Resumo do estoque'})).toBeVisible();
+  await expect(a.locator('.es-kpis')).toHaveCount(0);
   await a.getByRole('button', { name: 'Ajuste de estoque', exact:true }).click();
   const movement = a.getByRole('dialog');
   await movement.locator('select').first().selectOption(String(stockBefore!.id));
@@ -1389,6 +1392,7 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
 
   await a.goto('/'+SLUG+'/financeiro');
   await expect(a.getByRole('heading', { name: 'Gestão Financeira' })).toBeVisible();
+  await expect(a.getByRole('region',{name:'Resumo financeiro'})).toBeVisible();
   await a.getByRole('button',{name:'Contas a pagar',exact:true}).click();
   await a.getByRole('button', { name: 'Novo lançamento' }).click();
   const fin = a.getByRole('dialog');
