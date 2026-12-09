@@ -110,6 +110,27 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await customerForm.getByLabel('Limite de crédito (R$)').fill('250,00');
   await customerForm.getByRole('button', { name: 'Salvar cliente' }).click();
   await expect(a.getByRole('heading', {name: 'Cliente QA Playwright', exact: true})).toBeVisible();
+  const clienteTabs=a.getByRole('navigation',{name:'Ficha do cliente'});
+  await expect(clienteTabs.getByRole('button',{name:'Geral',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(clienteTabs.getByRole('button')).toHaveCount(4);
+  await expect(a.locator('.cl-detail-kpis')).toHaveCount(0);
+  await expect(a.getByRole('heading',{name:'Controle de crédito'})).toBeVisible();
+  await expect(a.locator('.cl-compact-summary')).toContainText('250,00');
+  await expect(a.getByRole('button',{name:'Salvar política de crédito'})).not.toBeVisible();
+  await a.getByText('Alterar política de crédito',{exact:true}).click();
+  await expect(a.getByLabel('Modalidade de crédito')).toHaveValue('LIMITADO');
+  await expect(a.getByRole('button',{name:'Salvar política de crédito'})).toBeDisabled();
+  await clienteTabs.getByRole('button',{name:'Compras',exact:true}).click();
+  await expect(a.getByRole('heading',{name:'Histórico de compras'})).toBeVisible();
+  await expect(a.locator('.cl-history-summary')).toContainText('Total em compras');
+  await clienteTabs.getByRole('button',{name:'Geral',exact:true}).click();
+  await testInfo.attach('ux02-cliente-desktop',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:393,height:851});
+  await expect(clienteTabs.getByRole('button',{name:'Geral',exact:true})).toBeVisible();
+  const clienteWidth=await a.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  expect(clienteWidth.scroll).toBeLessThanOrEqual(clienteWidth.viewport+4);
+  await testInfo.attach('ux02-cliente-mobile',{body:await a.screenshot(),contentType:'image/png'});
+  await a.setViewportSize({width:1440,height:900});
   await a.getByRole('button', {name: 'Voltar aos clientes',exact: true}).click();
   await expect(a.locator('table').getByText('Cliente QA Playwright')).toBeVisible();
 
