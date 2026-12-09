@@ -56,6 +56,8 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  const nav=page.getByRole('navigation',{name:'Navegação da loja'});
  await expect(nav.getByRole('button')).toHaveCount(5);
  await nav.getByRole('button',{name:'Carrinho',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Meu carrinho',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Modalidade',{exact:true})).toBeVisible();
  await page.getByLabel('Modalidade',{exact:true}).selectOption('RETIRADA');
  await page.getByLabel('Dia',{exact:true}).selectOption(dia);
  await expect(page.getByRole('button',{name:'Revisar pedido',exact:true})).toBeDisabled();
