@@ -42,3 +42,6 @@ Componente reutilizável BuscaCepEndereco integrado aos clientes, fornecedores, 
 
 ## 50.6l — preparação operacional de retirada
 Fila distingue modalidade, histórico mostra retirado, preparação utiliza verificação de lotes e pagamento existentes. Gestor declara recebedor e confirma entrega física presencial explicitamente; rota dedicada e documento interno de retirada sem valor fiscal, não comprova identidade de forma independente. Comprador vê confirmação sem nome de recebedor. Não autoriza retirada ou frete pago ainda: aprovação permanece bloqueada até devolução sem carga, jornada positiva e homologação operacional. CI anterior 48371328491/48371328272 aprovado; novo CI pendente.
+
+## 50.6m — interface de devoluções por modalidade
+Tela única de devoluções com seleção Entregas (somente módulo ROTAS_CAMINHOES ativo) ou Retiradas presenciais (PEDIDOS_ATACADO e MULTI_DEPOSITOS, equipe autorizada). Usa API específica da origem, cancela/aplica pelo tipo de registro, exibe frete e mercadorias em separado no ajuste. Sem necessidade de carga ou motorista. Preserva fluxo de devolução anterior. Gate de aprovação de retirada e frete pago permanece fechado até validação integrada; testes de interface positivos pendentes. Novo CI pendente.
