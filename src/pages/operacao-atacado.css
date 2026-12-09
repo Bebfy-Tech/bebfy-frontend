@@ -10,3 +10,5 @@
 .oa-progress-summary dd{margin:0;font-weight:750;font-variant-numeric:tabular-nums}
 .oa-order-items{max-height:300px;border:1px solid #343d46;border-radius:7px}
 @media(max-width:620px){.oa-order-summary{grid-template-columns:minmax(0,1fr)}.oa-progress-summary{gap:8px 12px}}
+
+.oa-prep-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:10px}.oa-prep-controls label{display:grid;gap:4px;font-size:13px;font-weight:600}.oa-prep-controls select{min-width:180px;padding:8px;border-radius:8px;border:1px solid var(--border, #444);background:var(--card,transparent);color:inherit}.oa-prep-controls .ca-hint{margin:0}
