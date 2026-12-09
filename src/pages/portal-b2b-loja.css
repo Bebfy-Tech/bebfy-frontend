@@ -9,3 +9,5 @@
 .pl-access-links{display:grid;gap:7px}.pl-login select{min-height:44px;background:var(--pl-bg);color:var(--pl-text);border:1px solid var(--pl-line);border-radius:8px;padding:10px;width:100%}.pl-login select:focus-visible{outline:2px solid var(--pl-accent);outline-offset:2px}
 
 .pl-form label small[role=status]{display:block;font-size:12px;line-height:1.4}
+
+.pl-retirada{display:flex;flex-direction:column;gap:6px;border:1px solid var(--pl-line);border-radius:10px;padding:12px;background:var(--pl-bg);font-size:13px;line-height:1.45}.pl-retirada strong{font-size:15px}.pl-retirada-ready{border-inline-start:4px solid var(--pl-accent)}.pl-retirada small{color:var(--pl-muted)}
