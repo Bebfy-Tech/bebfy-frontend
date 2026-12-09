@@ -1190,6 +1190,9 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   const search = a.getByLabel('Buscar produto ou código de barras');
   await search.fill('7890000000026');
   await search.press('Enter');
+  await expect(a.getByRole('region',{name:'Catálogo de produtos'})).toBeVisible();
+  await expect(a.getByRole('region',{name:'Venda atual'})).toBeVisible();
+  await expect(a.getByRole('status',{name:'Total a receber'})).toBeVisible();
   const cart=a.locator('.pdv3-cart-table');
   await expect(cart.getByText(/Caixa QA/)).toBeVisible();
   await search.fill('Cerveja Teste Playwright 350ml');
@@ -1200,6 +1203,9 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await expect(cart.locator('tbody tr')).toHaveCount(2);
   await a.getByRole('button',{name:'Receber venda'}).click();
   const packPay=a.getByRole('dialog',{name:'Recebimento da venda'});
+  await expect(packPay.locator('.pdv3-payment-total')).toBeVisible();
+  await expect(packPay.getByRole('button',{name:'Confirmar venda',exact:true})).toBeEnabled();
+  await testInfo.attach('ux07-recebimento-desktop',{body:await a.screenshot(),contentType:'image/png'});
   await packPay.getByRole('button',{name:'Dinheiro',exact:true}).click();
   const vendaResponse=a.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/vendas');
   await packPay.getByRole('button',{name:'Confirmar venda'}).click();
