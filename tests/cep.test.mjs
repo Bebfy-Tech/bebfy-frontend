@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {consultarCep,normalizarCep} from '../src/services/cep.ts';
+import {consultarCep,normalizarCep,montarEnderecoCep} from '../src/services/cep.ts';
 
 test('CEP: formato, projeção, cache, inexistente e falha sem rede real',async t=>{
  assert.equal(normalizarCep('01001-000'),'01001000');
@@ -33,4 +33,10 @@ test('CEP: formato, projeção, cache, inexistente e falha sem rede real',async 
  const antes=chamadas;
  await assert.rejects(consultarCep('01001000',ac.signal),{name:'AbortError'});
  assert.equal(chamadas,antes);
+});
+
+test('endereço completo mantém número e complemento informados pelo usuário',()=>{
+ const d={cep:'01001000',logradouro:'Praça da Sé',bairro:'Sé',cidade:'São Paulo',uf:'SP'};
+ assert.equal(montarEnderecoCep(d,' 100 ',' Sala 2 '),'Praça da Sé, 100, Sala 2, Sé, São Paulo - SP, CEP 01001-000');
+ assert.equal(montarEnderecoCep({...d,logradouro:'',bairro:''},'',''),'São Paulo - SP, CEP 01001-000');
 });

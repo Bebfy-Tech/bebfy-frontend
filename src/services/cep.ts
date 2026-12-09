@@ -28,3 +28,9 @@ export async function consultarCep(valor:string,signal?:AbortSignal):Promise<End
   return {...data};
  }finally{clearTimeout(timeout);signal?.removeEventListener('abort',cancelar)}
 }
+
+/** Keep number and complement user-supplied; provider's complement is not a unit number. */
+export function montarEnderecoCep(d:EnderecoCep,numero:string,complemento:string){
+ const logradouro=d.logradouro.trim(),n=numero.trim(),c=complemento.trim();
+ return [logradouro&&n?logradouro+', '+n:logradouro||n,c,d.bairro,d.cidade+' - '+d.uf,'CEP '+d.cep.slice(0,5)+'-'+d.cep.slice(5)].filter(Boolean).join(', ');
+}
