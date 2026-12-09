@@ -9,6 +9,8 @@ export type Disponibilidade='DISPONIVEL'|'INDISPONIVEL'|'SOB_CONSULTA';
 export type CategoriaLoja={id:string;nome:string};
 export type FaixaLoja={minimoUnidades:number;precoUnitario:string;promocaoIndisponivel?:boolean;promocao?:{nome:string;descontoBps:number;fim:string;bruto:string;total:string;economia:string}};
 export type ProdutoLoja={id:number;nome:string;marca:string|null;unidadeMedida:string;portalDescricao:string|null;portalDestaque:boolean;categoria:CategoriaLoja|null;temFoto:boolean;disponibilidade:Disponibilidade;embalagens:{id:string;nome:string;fatorConversao:number;disponibilidade:Disponibilidade}[];faixas:FaixaLoja[]};
+export type ComboLoja={id:string;revisao:number;nome:string;descontoBps:number;fim:string;itens:{produtoId:number;unidades:number;produto:{nome:string}}[]};
+export type CotacaoComboLoja={combo:{id:string;revisao:number;quantidade:number;nome:string;descontoBps:number;inicio:string;fim:string};itens:{produtoId:number;nome:string;unidades:number;bruto:string;total:string;economia:string}[];bruto:string;total:string;economia:string;somentePrevia:true;aviso:string};
 export type CatalogoLoja=Pagina<ProdutoLoja>&{pedidoMinimo:string;aviso:string};
 export type VisualLoja={marca:EstudioPortal['marca'];configuracao:ConfigPortal};
 export type ContaLoja={revisao:number;id:string;nome:string;email:string;telefone:string|null;nomeComercial:string|null;perfil:{cliente:{nome:string};pedidoMinimo:string;prazoDias:number}};
@@ -53,6 +55,8 @@ export function portalLoja(slug:string,token?:string){
   visual:(signal?:AbortSignal)=>get<VisualLoja>('/visual',signal),
   entrega:(cep:string,signal?:AbortSignal)=>get<CondicoesEntregaLoja>('/entrega',signal,cep?{cep}:undefined),
   catalogo:(pagina:number,q:string,categoriaId:string,signal?:AbortSignal,somenteOfertas=false)=>get<CatalogoLoja>('/catalogo',signal,{pagina,limite:12,q,categoriaId,somenteOfertas}),
+  combos:(pagina:number,signal?:AbortSignal)=>get<Pagina<ComboLoja>&{somentePrevia:true}>('/combos',signal,{pagina}),
+  cotarCombo:(id:string,revisao:number,quantidade:number)=>http.post<CotacaoComboLoja>(base+'/combos/cotar',{id,revisao,quantidade},{headers}).then(r=>r.data),
   categorias:(pagina:number,signal?:AbortSignal)=>get<Pagina<CategoriaLoja>>('/categorias',signal,{pagina,limite:30}),
   foto:(id:number,signal?:AbortSignal)=>http.get<Blob>(base+'/catalogo/'+id+'/foto',{headers,signal,responseType:'blob'}).then(r=>r.data),
   carrinho:(signal?:AbortSignal)=>get<CarrinhoLoja>('/carrinho',signal),
