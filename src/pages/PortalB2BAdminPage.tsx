@@ -1,3 +1,4 @@
+import {PortalB2BCupons} from './PortalB2BCupons';
 import {PortalB2BCombos} from './PortalB2BCombos';
 import {PortalB2BPromocoes} from './PortalB2BPromocoes';
 import {useEffect,useRef,useState} from 'react';
@@ -67,10 +68,10 @@ function Compradores(){
  </>
 }
 function PortalWorkspace(){
- type Aba="compradores"|"vitrine"|"estudio"|"entrega"|"promocoes"|"combos";
+ type Aba="compradores"|"vitrine"|"estudio"|"entrega"|"promocoes"|"combos"|"cupons";
  const [aba,setAba]=useState<Aba>("compradores"),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
  function abrir(a:Aba){if(a===aba||busy)return;if(dirty&&!window.confirm('Sair sem salvar as alterações locais?'))return;setDirty(false);setAba(a)}
- return <div className="fd-page pb-admin"><header className="fd-header"><span className="fd-header-icon"><Store size={23}/></span><div className="fd-heading"><h1>Portal B2B</h1><p>Gerencie sua loja virtual e seus compradores.</p></div></header><nav className="fd-tabs pb-nav" aria-label="Gestão do portal">{([{a:'compradores',n:'Compradores e acessos'},{a:'vitrine',n:'Vitrine digital'},{a:'estudio',n:'Personalização'},{a:'entrega',n:'Entrega e retirada'},{a:'promocoes',n:'Promoções'},{a:'combos',n:'Combos'}] as const).map(({a,n})=><button key={a} type="button" disabled={busy} aria-pressed={aba===a} onClick={()=>abrir(a)}>{n}</button>)}</nav>{aba==="compradores"?<Compradores/>:aba==="vitrine"?<PortalB2BVitrine/>:aba==="estudio"?<PortalB2BEstudio onDirty={setDirty} onBusy={setBusy}/>:aba==="entrega"?<PortalB2BEntrega onDirty={setDirty} onBusy={setBusy}/>:aba==="promocoes"?<PortalB2BPromocoes onBusy={setBusy}/>:<PortalB2BCombos onBusy={setBusy} onDirty={setDirty}/>}</div>
+ return <div className="fd-page pb-admin"><header className="fd-header"><span className="fd-header-icon"><Store size={23}/></span><div className="fd-heading"><h1>Portal B2B</h1><p>Gerencie sua loja virtual e seus compradores.</p></div></header><nav className="fd-tabs pb-nav" aria-label="Gestão do portal">{([{a:'compradores',n:'Compradores e acessos'},{a:'vitrine',n:'Vitrine digital'},{a:'estudio',n:'Personalização'},{a:'entrega',n:'Entrega e retirada'},{a:'promocoes',n:'Promoções'},{a:'combos',n:'Combos'},{a:'cupons',n:'Cupons'}] as const).map(({a,n})=><button key={a} type="button" disabled={busy} aria-pressed={aba===a} onClick={()=>abrir(a)}>{n}</button>)}</nav>{aba==="compradores"?<Compradores/>:aba==="vitrine"?<PortalB2BVitrine/>:aba==="estudio"?<PortalB2BEstudio onDirty={setDirty} onBusy={setBusy}/>:aba==="entrega"?<PortalB2BEntrega onDirty={setDirty} onBusy={setBusy}/>:aba==="promocoes"?<PortalB2BPromocoes onBusy={setBusy}/>:aba==="combos"?<PortalB2BCombos onBusy={setBusy} onDirty={setDirty}/>:<PortalB2BCupons onBusy={setBusy} onDirty={setDirty}/>}</div>
 }
 export function PortalB2BAdminPage(){
  const {user,empresa,modules,modulesStatus}=useAuth();
