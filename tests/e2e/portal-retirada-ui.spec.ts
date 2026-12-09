@@ -13,6 +13,12 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  const promocao={id:'promo-qa',revisao:1,nome:'Oferta QA',descontoBps:2000,inicio:dia,fim:dia};
  const item={produtoId:1,embalagemId:null,nome:'Produto QA',embalagemNome:'Unidade',quantidade:2,situacao:'COTADO',total:'10',bruto:'12.5',descontoValor:'2.5',promocao};
  let enviado=false,lidaEm:string|null=null,nome:string|null=null,revisao=3,codigo='A1B2C3D4E5F6',retirarAte=futuro;
+ const comboId='30000000-0000-4000-8000-000000000001';
+ const combo={id:comboId,revisao:1,nome:'Combo QA',descontoBps:1000,inicio:dia,fim:dia,quantidade:2};
+ const componentes=[{produtoId:1,unidades:2,produto:{nome:'Produto QA'}},{produtoId:2,unidades:1,produto:{nome:'Segundo QA'}}];
+ const linhasCombo=[{produtoId:1,nome:'Produto QA',unidades:4,bruto:'20',total:'18',economia:'2'},{produtoId:2,nome:'Segundo QA',unidades:2,bruto:'20',total:'18',economia:'2'}];
+ let comboAtivo=false,revCombo=2;
+ const carrinhoCombo=()=>({revisao:revCombo,total:'36',subtotalCotado:'36',pedidoMinimo:'0',minimoAtingido:true,aviso:'Cotação QA',selecaoCombo:{id:comboId,revisao:1,quantidade:2},comboPortal:combo,itens:linhasCombo.map(i=>({...i,quantidade:i.unidades,embalagemId:null,embalagemNome:'Unidade',situacao:'COTADO',descontoValor:i.economia,combo}))});
  const chamadas:string[]=[];
  const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':'authorization,content-type,x-tenant','cache-control':'private, no-store'};
  const pagina=(itens:unknown[],limite=20)=>({itens,total:itens.length,pagina:1,limite});
@@ -34,7 +40,13 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
   if(path==='/categorias'){await reply(pagina([]));return}
   if(path==='/catalogo'){const produto={id:1,nome:'Produto QA',marca:null,unidadeMedida:'UN',portalDescricao:null,portalDestaque:false,categoria:null,temFoto:false,disponibilidade:'DISPONIVEL',embalagens:[]};const produtos=[{...produto,faixas:[{minimoUnidades:2,precoUnitario:'6.25',promocao:{nome:'Oferta QA',descontoBps:2000,fim:dia,bruto:'12.5',total:'10',economia:'2.5'}}]},{...produto,id:2,nome:'Oferta bloqueada QA',faixas:[{minimoUnidades:1,precoUnitario:'8',promocaoIndisponivel:true}]}];await reply({...pagina(url.searchParams.get('somenteOfertas')==='true'?produtos.slice(0,1):produtos,12),pedidoMinimo:'0',aviso:'Cotação QA'});return}
   if(path==='/enderecos'){await reply({revisao:0,itens:[]});return}
-  if(path==='/carrinho'){await reply({revisao:1,total:enviado?'0':'10',subtotalCotado:enviado?'0':'10',pedidoMinimo:'0',minimoAtingido:!enviado,aviso:'Cotação QA',itens:enviado?[]:[item]});return}
+  if(path==='/combos'){await reply({...pagina([{...combo,itens:componentes}],8),somentePrevia:true});return}
+  if(path==='/combos/cotar'){expect(req.postDataJSON()).toEqual({id:comboId,revisao:1,quantidade:2});await reply({combo,itens:linhasCombo,bruto:'40',total:'36',economia:'4',somentePrevia:true,aviso:'Cotação QA'});return}
+  if(path==='/carrinho/combo'){expect(method).toBe('PATCH');expect(req.postDataJSON()).toEqual({revisaoCarrinho:revCombo,selecao:{id:comboId,revisao:1,quantidade:2}});comboAtivo=true;revCombo++;await reply(carrinhoCombo());return}
+  if(path==='/carrinho'){
+   if(method==='PATCH'){expect(req.postDataJSON()).toEqual({revisao:revCombo,itens:[]});comboAtivo=false;revCombo++}
+   await reply(comboAtivo?carrinhoCombo():{revisao:enviado?revCombo:1,total:enviado?'0':'10',subtotalCotado:enviado?'0':'10',pedidoMinimo:'0',minimoAtingido:!enviado,aviso:'Cotação QA',itens:enviado?[]:[item]});return
+  }
   if(path==='/carrinho/revisar'||path==='/carrinho/enviar'){
    const body=req.postDataJSON();expect(body).toMatchObject({revisao:1,modalidade:'RETIRADA',enderecoId:null,horarioRetiradaSolicitado:horario,pagamento:'AVISTA'});
    if(path.endsWith('/revisar'))await reply({revisao:1,confirmacao:'confirmacao-qa',itens:[item],total:'10',endereco:null,entregaPortal:snapshot,pagamento:'AVISTA',observacao:null,aviso:'Revise as condições'});
@@ -118,6 +130,23 @@ test('portal comprador: agendamento, avisos, código e terceiro no desktop e cel
  await page.getByRole('button',{name:'Atualizar pedido',exact:true}).click();
  await expect(page.getByText('Prazo de retirada encerrado',{exact:true})).toBeVisible();
  await expect(page.locator('.pl-retirada-code')).toHaveCount(0);
+ await nav.getByRole('button',{name:'Catálogo',exact:true}).click();
+ await page.getByRole('button',{name:'Combos',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Combo QA',exact:true})).toBeVisible();
+ await page.getByLabel('Quantidade de combos').fill('2');
+ await page.getByRole('button',{name:'Calcular valor do combo'}).click();
+ await expect(page.getByRole('region',{name:'Cotação do combo'}).locator('strong')).toHaveText(/36,00/);
+ await page.getByRole('button',{name:'Adicionar combo ao carrinho'}).click();
+ await expect(page.getByText('Combo adicionado. Consulte o carrinho para revisar o pedido.',{exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'Carrinho',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Combo QA',exact:true})).toBeVisible();
+ await expect(page.locator('.pl-promo-aplicada')).toHaveCount(2);
+ await expect(page.getByRole('button',{name:/^Aumentar /})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/^Diminuir /})).toHaveCount(0);
+ await testInfo.attach('portal-combo-'+testInfo.project.name,{body:await page.screenshot(),contentType:'image/png'});
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Remover combo completo'}).click();
+ await expect(page.getByText('Seu carrinho está vazio.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Sair',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Acesso do comprador'})).toBeVisible();
  expect(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('A'.repeat(43))))).toBe(false);
