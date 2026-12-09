@@ -37,7 +37,7 @@ export const estudioPortalApi={
 
 export type HorarioPortal={dia:number;inicio:string;fim:string};
 export type RegiaoPortal={id:string;nome:string;cepInicio:string;cepFim:string;freteCentavos:number;gratisAPartirCentavos:number|null;pedidoMinimoCentavos:number};
-export type ConfigEntregaPortal={agendamentoRetiradaAtivo?:boolean;preparacaoRetiradaMinutos?:number|null;entregaAtiva:boolean;retiradaAtiva:boolean;enderecoRetirada:string;instrucoes:string;horariosEntrega:HorarioPortal[];horariosRetirada:HorarioPortal[];regioes:RegiaoPortal[]};
+export type ConfigEntregaPortal={capacidadeRetiradaPorHorario?:number;agendamentoRetiradaAtivo?:boolean;preparacaoRetiradaMinutos?:number|null;entregaAtiva:boolean;retiradaAtiva:boolean;enderecoRetirada:string;instrucoes:string;horariosEntrega:HorarioPortal[];horariosRetirada:HorarioPortal[];regioes:RegiaoPortal[]};
 export type EntregaPortal={revisao:number;configuracao:ConfigEntregaPortal;atualizadoEm:string|null};
 export const entregaPortalApi={
  consultar:(signal?:AbortSignal)=>api.get<EntregaPortal>(base+'/entrega',{signal}).then(r=>r.data),
