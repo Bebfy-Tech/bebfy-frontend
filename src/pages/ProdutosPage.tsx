@@ -47,31 +47,32 @@ function ProductField({campo,draft,categories,change,disabled=false}:{campo:Camp
 
 type FichaGerencial={
  periodo:{inicio:string;fim:string;dias:number};
- compras:{total:number;limite:number;itens:{id:number;unidades:number;valor:string|number;custoUnitario:string|number;recebimento:{id:number;criadoEm:string;compra:{id:number;codigoCompra:string|number|null;fornecedorId:number;fornecedorNome:string|null}}}[]}|null;
+ compras:{total:number;pagina:number;limite:number;itens:{id:number;unidades:number;valor:string|number;custoUnitario:string|number;recebimento:{id:number;criadoEm:string;compra:{id:number;codigoCompra:string|number|null;fornecedorId:number;fornecedorNome:string|null}}}[]}|null;
  varejo:{linhas:number;quantidadeComercial:number;unidadesEstoqueConhecidas:number;linhasSemConversao:number;valorBrutoItens:string|number}|null;
 };
 function FichaGerencialProduto({produtoId,comprasAtivas,varejoAtivo}:{produtoId:string;comprasAtivas:boolean;varejoAtivo:boolean}){
  const [dados,setDados]=useState<FichaGerencial|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[rev,setRev]=useState(0);
+ const [pagina,setPagina]=useState(1),[dias,setDias]=useState(30);
  useEffect(()=>{
   const controller=new AbortController();let live=true;
   setDados(null);setLoading(true);setError('');
-  api.get<FichaGerencial>('/produtos/'+encodeURIComponent(produtoId)+'/ficha-gerencial',{signal:controller.signal})
+  api.get<FichaGerencial>('/produtos/'+encodeURIComponent(produtoId)+'/ficha-gerencial',{params:{pagina,dias},signal:controller.signal})
    .then(r=>{if(live)setDados(r.data)})
    .catch(e=>{if(live)setError(mensagemErro(e))})
    .finally(()=>{if(live)setLoading(false)});
   return()=>{live=false;controller.abort()};
- },[produtoId,rev,comprasAtivas,varejoAtivo]);
+ },[produtoId,rev,comprasAtivas,varejoAtivo,pagina,dias]);
  const varejo=varejoAtivo?dados?.varejo:null,compras=comprasAtivas?dados?.compras:null;
  return <section className="bp-lotes-ficha" aria-label="Ficha gerencial do produto">
-  <div className="bp-lotes-toolbar"><h3>Compras e desempenho</h3><button type="button" className="bp-secondary" disabled={loading} onClick={()=>setRev(v=>v+1)}><RefreshCcw size={15}/> Atualizar ficha</button></div>
+  <div className="bp-lotes-toolbar"><h3>Compras e desempenho</h3><button type="button" className="bp-secondary" disabled={loading} onClick={()=>{setPagina(1);setRev(v=>v+1)}}><RefreshCcw size={15}/> Atualizar ficha</button></div>
   <Notice message={error}/>
   {loading?<p className="bp-note" role="status">Carregando ficha gerencial...</p>:dados&&!error&&<>
-   {varejoAtivo&&<><h3>Desempenho do varejo</h3>{varejo?<><p className="bp-note">Últimos {dados.periodo.dias} dias · {dataBR(dados.periodo.inicio)} a {dataBR(dados.periodo.fim)}. Somente vendas concluídas.</p>
+   {varejoAtivo&&<><div className="bp-lotes-toolbar"><h3>Desempenho do varejo</h3><label className="bp-field"><span>Período do varejo</span><select value={dias} onChange={e=>setDias(Number(e.target.value))}><option value={7}>7 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option></select></label></div>{varejo?<><p className="bp-note">Últimos {dados.periodo.dias} dias · {dataBR(dados.periodo.inicio)} a {dataBR(dados.periodo.fim)}. Somente vendas concluídas.</p>
     <div className="bp-summary-grid">{[{n:'Itens de venda',v:varejo.linhas.toLocaleString('pt-BR')},{n:'Unidades de estoque conhecidas',v:varejo.unidadesEstoqueConhecidas.toLocaleString('pt-BR')},{n:'Valor bruto dos itens',v:dinheiro(varejo.valorBrutoItens)}].map(k=><div className="bp-mini" key={k.n}><div><small>{k.n}</small><strong>{k.v}</strong></div></div>)}</div>
     <p className="bp-note">Valor bruto antes do desconto global da venda; não representa receita líquida. Quantidades comerciais podem combinar embalagens diferentes.</p>
     {varejo.linhasSemConversao>0&&<p className="bp-note">{varejo.linhasSemConversao} item(ns) sem conversão histórica registrada; o total de unidades é parcial.</p>}</>:<p className="bp-note">Desempenho indisponível para este acesso.</p>}</>}
-   {comprasAtivas&&<><h3>Recebimentos de compras</h3>{compras?<><p className="bp-note">{compras.total} registro(s) válido(s). Exibindo os {compras.itens.length} mais recentes (limite {compras.limite}). Estornos não incluídos.</p>
-    {compras.itens.length>0?<div className="bp-table-wrap"><table aria-label="Recebimentos do produto"><thead><tr><th>Data</th><th>Fornecedor da compra</th><th>Compra</th><th>Unidades</th><th>Custo unitário</th><th>Valor</th></tr></thead><tbody>{compras.itens.map(i=><tr key={i.id}><td>{dataBR(i.recebimento.criadoEm)}</td><td>{i.recebimento.compra.fornecedorNome||'Não informado'}</td><td>{i.recebimento.compra.codigoCompra??i.recebimento.compra.id}</td><td>{i.unidades.toLocaleString('pt-BR')}</td><td>{dinheiro(i.custoUnitario)}</td><td>{dinheiro(i.valor)}</td></tr>)}</tbody></table></div>:<p className="bp-note">Nenhum recebimento de compra válido encontrado.</p>}</>:<p className="bp-note">Recebimentos indisponíveis para este acesso.</p>}</>}
+   {comprasAtivas&&<><h3>Recebimentos de compras</h3>{compras?<><p className="bp-note">{compras.total} registro(s) válido(s). Página {compras.pagina} de {Math.max(1,Math.ceil(compras.total/compras.limite))}. Estornos não incluídos.</p>
+    {compras.itens.length>0?<div className="bp-table-wrap"><table aria-label="Recebimentos do produto"><thead><tr><th>Data</th><th>Fornecedor da compra</th><th>Compra</th><th>Unidades</th><th>Custo unitário</th><th>Valor</th></tr></thead><tbody>{compras.itens.map(i=><tr key={i.id}><td>{dataBR(i.recebimento.criadoEm)}</td><td>{i.recebimento.compra.fornecedorNome||'Não informado'}</td><td>{i.recebimento.compra.codigoCompra??i.recebimento.compra.id}</td><td>{i.unidades.toLocaleString('pt-BR')}</td><td>{dinheiro(i.custoUnitario)}</td><td>{dinheiro(i.valor)}</td></tr>)}</tbody></table></div>:<p className="bp-note">{compras.total?'Nenhum recebimento nesta página.':'Nenhum recebimento de compra válido encontrado.'}</p>}{(compras.total>compras.limite||pagina>1)&&<div className="bp-pagination"><span>Exibindo {compras.itens.length} registro(s)</span><div><button type="button" className="bp-secondary" aria-label="Página anterior de compras" disabled={pagina<=1} onClick={()=>setPagina(p=>p-1)}><ChevronLeft size={16}/></button><button type="button" className="bp-secondary" aria-label="Próxima página de compras" disabled={pagina>=Math.ceil(compras.total/compras.limite)} onClick={()=>setPagina(p=>p+1)}><ChevronRight size={16}/></button></div></div>}</>:<p className="bp-note">Recebimentos indisponíveis para este acesso.</p>}</>}
   </>}
  </section>;
 }

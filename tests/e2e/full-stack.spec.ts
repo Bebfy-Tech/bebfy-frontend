@@ -1038,6 +1038,10 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   if(gerencial.varejo){
     await expect(fichaGerencial.getByRole('heading',{name:'Desempenho do varejo'})).toBeVisible();
     await expect(fichaGerencial.locator('.bp-mini').filter({hasText:'Unidades de estoque conhecidas'}).locator('strong')).toHaveText(gerencial.varejo.unidadesEstoqueConhecidas.toLocaleString('pt-BR'));
+    await fichaGerencial.getByLabel('Período do varejo').selectOption('7');
+    await expect(fichaGerencial.getByText(/Últimos 7 dias/)).toBeVisible();
+    await fichaGerencial.getByLabel('Período do varejo').selectOption('30');
+    await expect(fichaGerencial.getByText(/Últimos 30 dias/)).toBeVisible();
   }
   await expect(fichaGerencial.getByRole('button',{name:'Atualizar ficha'})).toBeEnabled();
   await a.setViewportSize({width:393,height:851});
