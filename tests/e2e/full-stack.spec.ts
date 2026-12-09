@@ -1833,6 +1833,23 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
         await avancado.getByRole('button',{name:'Rastreabilidade'}).click();await expect(avancado.getByText('Classificações e limites')).toBeVisible();
         await avancado.getByRole('button',{name:'Fechar janela'}).click();
         const pos=await get('/depositos/posicao-ajuste/'+aux.id+'/'+produto.id,h);expect(pos).toMatchObject({quantidade:10,avariada:1,quarentena:2,disponivel:7,minimo:8,maximo:30});
+        // UX01 uses the existing stock position rules and exact product scope.
+        const saldosFicha=await get('/depositos/saldos?produtoId='+produto.id,h);
+        expect(saldosFicha.total).toBe(2);
+        expect(saldosFicha.itens.every((s:any)=>s.produtoId===produto.id)).toBe(true);
+        expect(saldosFicha.itens.find((s:any)=>s.depositoId===aux.id)).toMatchObject({quantidade:10,reservada:0,avariada:1,quarentena:2,disponivelVenda:7});
+        expect((await request.get(API+'/depositos/saldos?produtoId=abc',{headers:h})).status()).toBe(400);
+        await qa.goto('/'+slug+'/produtos');
+        await qa.getByRole('textbox',{name:'Buscar produtos'}).fill(produto.nome);
+        await qa.getByRole('button',{name:'Abrir '+produto.nome,exact:true}).click();
+        await qa.getByRole('button',{name:'Estoque e lotes',exact:true}).click();
+        const tabelaDepositos=qa.getByRole('table',{name:'Saldos do produto por depósito'});
+        const linhaAux=tabelaDepositos.getByRole('row').filter({hasText:'Auxiliar QA 28'});
+        await expect(linhaAux.getByRole('cell')).toHaveText(['Auxiliar QA 28','10','0','1','2','0','7']);
+        await expect(tabelaDepositos.locator('tbody tr')).toHaveCount(2);
+        const larguraProduto=await qa.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+        expect(larguraProduto.scroll).toBeLessThanOrEqual(larguraProduto.viewport+4);
+
         await post('/estoque-avancado/classificar',{depositoId:aux.id,produtoId:produto.id,origem:'AVARIA',destino:'BAIXA',quantidade:1,motivo:'QA descarte'},h);
         expect(await get('/depositos/posicao-ajuste/'+aux.id+'/'+produto.id,h)).toMatchObject({quantidade:9,avariada:0,quarentena:2,disponivel:7});
         const inv=await post('/inventarios-estoque',{depositoId:aux.id,produtoIds:[produto.id]},h);expect(inv.rotativo).toBe(true);expect(inv.itens).toHaveLength(1);await post('/inventarios-estoque/'+inv.id+'/cancelar',{revisao:inv.revisao,motivo:'QA inventário rotativo'},h);

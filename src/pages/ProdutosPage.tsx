@@ -76,6 +76,31 @@ function FichaGerencialProduto({produtoId,comprasAtivas,varejoAtivo}:{produtoId:
  </section>;
 }
 
+type SaldoFicha={depositoId:string;produtoId:number;quantidade:number;reservada:number;avariada:number;quarentena:number;vencidos:number;disponivelVenda:number;deposito:{id:string;nome:string;codigo:string}};
+type PaginaSaldosFicha={total:number;pagina:number;limite:number;itens:SaldoFicha[]};
+function SaldosFichaProduto({produtoId}:{produtoId:string}){
+ const [pagina,setPagina]=useState(1),[rev,setRev]=useState(0),[dados,setDados]=useState<PaginaSaldosFicha|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ useEffect(()=>{
+  const controller=new AbortController();let live=true;
+  setDados(null);setLoading(true);setError('');
+  api.get<PaginaSaldosFicha>('/depositos/saldos',{params:{produtoId,pagina},signal:controller.signal})
+   .then(r=>{if(live)setDados(r.data)})
+   .catch(e=>{if(live)setError(mensagemErro(e))})
+   .finally(()=>{if(live)setLoading(false)});
+  return()=>{live=false;controller.abort()};
+ },[produtoId,pagina,rev]);
+ const totalPaginas=dados?Math.max(1,Math.ceil(dados.total/dados.limite)):1;
+ return <section className="bp-lotes-ficha bp-posicao-ficha" aria-label="Estoque por depósito">
+  <div className="bp-lotes-toolbar"><h3>Estoque por depósito</h3><button type="button" className="bp-secondary" onClick={()=>setRev(v=>v+1)} disabled={loading}><RefreshCcw size={15}/> Atualizar saldos</button></div>
+  <Notice message={error}/>
+  {loading?<p className="bp-note" role="status">Carregando saldos por depósito...</p>:dados&&!error&&<>
+   {dados.itens.length>0?<div className="bp-table-wrap"><table aria-label="Saldos do produto por depósito"><thead><tr><th>Depósito</th><th>Físico</th><th>Reservado</th><th>Avariado</th><th>Quarentena</th><th>Vencidos livres</th><th>Disponível para venda</th></tr></thead><tbody>{dados.itens.map(s=><tr key={s.depositoId}><td>{s.deposito.nome}</td><td>{s.quantidade}</td><td>{s.reservada}</td><td>{s.avariada}</td><td>{s.quarentena}</td><td>{s.vencidos}</td><td><strong>{s.disponivelVenda}</strong></td></tr>)}</tbody></table></div>:<p className="bp-note">Nenhum saldo cadastrado nos depósitos autorizados.</p>}
+   <p className="bp-note">Quantidades em unidade de estoque. A disponibilidade considera as restrições de saldo e validade; consulte também se o depósito permite vendas.</p>
+   {dados.total>dados.limite||pagina>1?<div className="bp-pagination"><span>Página {pagina} de {totalPaginas} · {dados.total} saldos</span><div><button type="button" className="bp-secondary" aria-label="Página anterior de depósitos" disabled={pagina<=1} onClick={()=>setPagina(p=>p-1)}><ChevronLeft size={16}/></button><button type="button" className="bp-secondary" aria-label="Próxima página de depósitos" disabled={pagina>=totalPaginas} onClick={()=>setPagina(p=>p+1)}><ChevronRight size={16}/></button></div></div>:null}
+  </>}
+ </section>
+}
+
 export function ProdutosPage(){
  const {user,modules}=useAuth();
  const canManage=['PROPRIETARIO','ADMINISTRADOR','GERENTE'].includes(user?.cargo||'')||Boolean(user?.permissoes?.includes('PRODUTOS_GERENCIAR'));
@@ -171,7 +196,7 @@ export function ProdutosPage(){
     {aba==='identificacao'&&<><div className="bp-fields">{fields(['marca','fabricante','grupo','ml','retornavel'])}</div><details className="bp-ficha-extra"><summary>Informações complementares</summary><div className="bp-fields">{fields(['subgrupo','descricaoComplementar','ncm','cest'])}</div><p className="bp-note">Campos fiscais opcionais. Confira a classificação com a documentação do produto ou seu contador.</p></details></>}
 
     {aba==='comercial'&&<><div className="bp-fields">{fields(['precoCusto','precoVendaVarejo','precoVendaAtacado','qtdAtacadoMinima'])}<label className="bp-field"><span>Acréscimo sobre custo (%)</span><input type="number" step=".01" min="-100" disabled={!editable||busy||num(draft.precoCusto)<=0} value={num(draft.precoCusto)>0?((num(draft.precoVendaVarejo)/num(draft.precoCusto)-1)*100).toFixed(2):''} onChange={e=>{const n=Number(e.target.value);if(Number.isFinite(n))change('precoVendaVarejo',String(Math.max(0,Math.round(num(draft.precoCusto)*(1+n/100)*100)/100)));}}/></label></div><h2>Unidades e embalagens</h2><div className="bp-fields"><label className="bp-field"><span>Quantidade por embalagem</span><input type="number" min={1} step={1} disabled={!editable||busy} value={String(draft.fardoQuantidade??1)} onChange={e=>change('fardoQuantidade',e.target.value)}/></label>{num(draft.fardoQuantidade)>1&&<label className="bp-field"><span>Unidade de embalagem</span>{!editable?<input readOnly value={String(selected?.unidadeEmbalagemSigla??'FD')}/>:<select disabled={busy} value={String(draft.unidadeEmbalagemId??'')} onChange={e=>change('unidadeEmbalagemId',e.target.value)}><option value="">Selecione...</option>{unidades.filter(u=>u.tipo==='EMBALAGEM'&&(u.ativo||u.id===selected?.unidadeEmbalagemId)).map(u=><option key={u.id} value={u.id} disabled={!u.ativo}>{u.sigla} — {u.descricao}{u.ativo?'':' (inativa)'}</option>)}</select>}</label>}</div></>}
-    {aba==='estoque'&&<><div className="bp-fields">{fields(['estoqueAtual','estoqueMinimo'])}</div>{selected&&<p className="bp-note">Para alterar o saldo, use a tela de gestão de estoque.</p>}{lotesAtivos&&(selected?<LotesFichaProduto key={String(selected.id)} produtoId={String(selected.id)} unidade={String(selected.unidadeMedida??'UN')} multiDepositos={hasModule(modules,'MULTI_DEPOSITOS')}/>:<p className="bp-note">Salve o produto para consultar seus lotes.</p>)}{selected&&<button type="button" className="bp-secondary bp-ficha-link" onClick={()=>{setHistoricoAba('movimentos');setAba('historico')}}>Ver movimentações</button>}</>}
+    {aba==='estoque'&&<><div className="bp-fields">{fields(['estoqueAtual','estoqueMinimo'])}</div>{selected&&<p className="bp-note">Para alterar o saldo, use a tela de gestão de estoque.</p>}{selected&&hasModule(modules,'MULTI_DEPOSITOS')&&<SaldosFichaProduto key={String(user?.id)+'-'+String(selected.id)} produtoId={String(selected.id)}/>}{lotesAtivos&&(selected?<LotesFichaProduto key={String(selected.id)} produtoId={String(selected.id)} unidade={String(selected.unidadeMedida??'UN')} multiDepositos={hasModule(modules,'MULTI_DEPOSITOS')}/>:<p className="bp-note">Salve o produto para consultar seus lotes.</p>)}{selected&&<button type="button" className="bp-secondary bp-ficha-link" onClick={()=>{setHistoricoAba('movimentos');setAba('historico')}}>Ver movimentações</button>}</>}
     {aba==='comercial'&&canManage&&selected&&<EmbalagensProduto key={String(selected.id)} produtoId={String(selected.id)} estoque={num(selected.estoqueAtual)} custo={num(selected.precoCusto)} editable={editable&&!busy}/>}
     {aba==='historico'&&<div className="bp-ficha-subtabs" aria-label="Tipos de histórico">{([{key:'movimentos',label:'Movimentações'},{key:'precos',label:'Alterações de preços'},{key:'gerencial',label:'Compras e desempenho'}] as const).filter(t=>t.key==='movimentos'||(t.key==='precos'?canManage&&selected:fichaAtiva&&selected)).map(t=><button type="button" key={t.key} className="bp-secondary" aria-pressed={historicoAba===t.key} onClick={()=>setHistoricoAba(t.key)}>{t.label}</button>)}</div>}
     {aba==='historico'&&historicoAba==='precos'&&canManage&&selected&&<HistoricoPrecosProduto key={String(selected.id)+'-'+String(selected.atualizadoEm??'')} produtoId={String(selected.id)}/>}

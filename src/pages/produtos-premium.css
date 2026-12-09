@@ -139,3 +139,7 @@
 .bp-ficha-lotes-geral .bp-table-wrap{max-height:240px}
 @media(max-width:900px){.bp-ficha-geral{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.bp-ficha .bp-ident-header{grid-template-columns:minmax(0,1fr)}.bp-ficha .bp-photo{width:112px}.bp-ficha .bp-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.bp-ficha .bp-tabs button{font-size:12px;min-height:40px}.bp-ficha-footer{flex-wrap:wrap}.bp-ficha-footer button{min-width:0;flex:1}.bp-ficha-footer .bf-dirty-label{flex-basis:100%}}
+
+/* Compact stock position, only in the stock tab. */
+.bp-posicao-ficha{border-top:1px solid var(--bp-line)}
+.bp-posicao-ficha .bp-note{padding:4px 0;text-align:left}
