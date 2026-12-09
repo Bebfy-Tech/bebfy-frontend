@@ -13,6 +13,8 @@ import {validSlug} from '../services/tenantUrls';
 import {imagemMarcaSrc,logoSrc,textoContraste,contraste} from '../services/identidade-visual';
 import {dinheiro} from '../components/ui';
 import './portal-b2b-loja.css';
+import {useBuscaCep} from '../hooks/useBuscaCep';
+import {normalizarCep} from '../services/cep';
 type Client=ReturnType<typeof portalLoja>;
 type Aba='inicio'|'catalogo'|'carrinho'|'pedidos'|'conta';
 const hex=(v:string|null|undefined)=>v&&/^#[0-9A-Fa-f]{6}$/.test(v)?v:'#32DCA0';
@@ -126,9 +128,18 @@ function Detalhe({client,id,expirou,voltar,verCarrinho}:{client:Client;id:string
 }
 const ufs=['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 function FormEndereco({client,expirou,atual,rev,fechar,salvo}:{client:Client;expirou:()=>void;atual:EnderecoLoja|null;rev:number;fechar:()=>void;salvo:()=>void}){
- const [d,setD]=useState<DadosEnderecoLoja>({revisao:rev,nome:atual?.nome??'',cep:'',logradouro:'',numero:'',complemento:'',bairro:'',cidade:'',uf:''}),op=useOperacao(expirou);
- function editar(k:keyof Omit<DadosEnderecoLoja,'revisao'>,v:string){setD(x=>({...x,[k]:v}))}
- return <form className="pl-card" onSubmit={e=>{e.preventDefault();if(!window.confirm('Salvar este endereço para todos os compradores vinculados ao mesmo cliente comercial?'))return;void op.run(()=>client.salvarEndereco(d,atual?.id),salvo,'Endereço salvo.')}}><h3>{atual?'Editar endereço':'Novo endereço'}</h3>{atual&&<p>Endereço anterior: {atual.endereco}. Informe novamente os campos completos; os dados legados não são separados automaticamente.</p>}<Aviso texto={op.error}/><fieldset className="pl-form" disabled={op.busy}>{([{k:'nome',n:'Nome da unidade',max:100,min:2},{k:'cep',n:'CEP',max:9,min:8},{k:'logradouro',n:'Logradouro',max:160,min:2},{k:'numero',n:'Número',max:20,min:1},{k:'complemento',n:'Complemento',max:100,min:0},{k:'bairro',n:'Bairro',max:80,min:2},{k:'cidade',n:'Cidade',max:80,min:2}] as const).map(({k,n,max,min})=><label key={k}>{n}<input required={min>0} minLength={min} maxLength={max} pattern={k==='cep'?'[0-9]{5}-?[0-9]{3}':undefined} inputMode={k==='cep'?'numeric':undefined} value={d[k]} onChange={e=>editar(k,e.target.value)}/></label>)}<label>UF<select required value={d.uf} onChange={e=>editar('uf',e.target.value)}><option value="">Selecione</option>{ufs.map(u=><option key={u}>{u}</option>)}</select></label></fieldset><button className="pl-primary" disabled={op.busy}>{op.busy?'Salvando...':'Salvar endereço'}</button><button type="button" className="pl-secondary" disabled={op.busy} onClick={fechar}>Voltar</button></form>
+ const [d,setD]=useState<DadosEnderecoLoja>({revisao:rev,nome:atual?.nome??'',cep:atual?.cep??'',logradouro:'',numero:'',complemento:'',bairro:'',cidade:'',uf:''}),op=useOperacao(expirou);
+ const busca=useBuscaCep(d.cep,r=>setD(x=>normalizarCep(x.cep)===r.cep?{...x,logradouro:r.logradouro,bairro:r.bairro,cidade:r.cidade,uf:r.uf}:x));
+ function editar(k:keyof Omit<DadosEnderecoLoja,'revisao'>,v:string){
+  if(k==='cep'){
+   const novo=v.replace(/\D/g,'').slice(0,8);
+   if(novo!==d.cep){busca.cancelar();setD(x=>({...x,cep:novo,logradouro:'',bairro:'',cidade:'',uf:''}))}
+   return;
+  }
+  if(['logradouro','bairro','cidade','uf'].includes(k)&&busca.situacao==='buscando')busca.cancelar();
+  setD(x=>({...x,[k]:v}));
+ }
+ return <form className="pl-card" onSubmit={e=>{e.preventDefault();if(busca.situacao==='buscando')return;if(!window.confirm('Salvar este endereço para todos os compradores vinculados ao mesmo cliente comercial?'))return;void op.run(()=>client.salvarEndereco(d,atual?.id),salvo,'Endereço salvo.')}}><h3>{atual?'Editar endereço':'Novo endereço'}</h3>{atual&&<p>Endereço anterior: {atual.endereco}. Informe novamente os campos completos; os dados legados não são separados automaticamente.</p>}<Aviso texto={op.error}/><fieldset className="pl-form" disabled={op.busy}>{([{k:'nome',n:'Nome da unidade',max:100,min:2},{k:'cep',n:'CEP',max:9,min:8},{k:'logradouro',n:'Logradouro',max:160,min:2},{k:'numero',n:'Número',max:20,min:1},{k:'complemento',n:'Complemento',max:100,min:0},{k:'bairro',n:'Bairro',max:80,min:2},{k:'cidade',n:'Cidade',max:80,min:2}] as const).map(({k,n,max,min})=><label key={k}>{n}<input required={min>0} minLength={min} maxLength={max} pattern={k==='cep'?'[0-9]{5}-?[0-9]{3}':undefined} inputMode={k==='cep'?'numeric':undefined} value={d[k]} onChange={e=>editar(k,e.target.value)}/>{k==='cep'&&<><small role="status" className="pl-muted">{busca.situacao==='buscando'?'Buscando endereço pelo CEP...':busca.situacao==='encontrado'?'CEP localizado. Confira o endereço e complete os campos em branco.':busca.situacao==='inexistente'?'CEP não encontrado. Confira o código ou preencha manualmente.':busca.situacao==='erro'?'Consulta indisponível. Você pode preencher manualmente.':'Informe os oito dígitos para consultar o endereço.'}</small>{busca.valido&&busca.situacao!=='buscando'&&busca.situacao!=='encontrado'&&<button type="button" className="pl-secondary" onClick={busca.repetir}>Consultar CEP</button>}{busca.situacao==='buscando'&&<button type="button" className="pl-secondary" onClick={busca.cancelar}>Preencher manualmente</button>}</>}</label>)}<label>UF<select required value={d.uf} onChange={e=>editar('uf',e.target.value)}><option value="">Selecione</option>{ufs.map(u=><option key={u}>{u}</option>)}</select></label></fieldset><button className="pl-primary" disabled={op.busy||busca.situacao==='buscando'}>{op.busy?'Salvando...':'Salvar endereço'}</button><button type="button" className="pl-secondary" disabled={op.busy} onClick={fechar}>Voltar</button></form>
 }
 function Conta({client,expirou}:{client:Client;expirou:()=>void}){
  const r=useConsulta<ContaLoja>(s=>client.conta(s),[client],expirou),end=useConsulta<EnderecosLoja>(s=>client.enderecos(s),[client],expirou),op=useOperacao(expirou);
