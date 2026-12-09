@@ -114,3 +114,28 @@
 .bp-lotes-ficha table{min-width:680px;width:100%;}
 .bp-lotes-ficha td{overflow-wrap:anywhere;}
 .bp-lotes-ficha .bp-pagination{flex-wrap:wrap;gap:8px;}
+
+/* UX01: compact operational card; retain the existing product workspace tokens. */
+.bp-ficha{gap:10px}
+.bp-ficha .bp-title{padding-bottom:2px}
+.bp-ficha .bp-ident-header{grid-template-columns:112px minmax(0,1fr);gap:12px;padding:10px 12px}
+.bp-ficha .bp-photo .bf-product-photo-preview,.bp-ficha .bp-placeholder{height:106px!important}
+.bp-ficha .bp-ident-fields{gap:8px}
+.bp-ficha-geral{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:10px}
+.bp-ficha-lotes-geral{grid-column:1/-1}
+.bp-ficha .bp-detail h2{padding:10px 12px}
+.bp-ficha .bp-fields{padding:10px 12px;gap:8px}
+.bp-ficha .bp-tabs button{min-width:0;white-space:normal;line-height:1.2;padding:10px 6px}
+.bp-ficha-extra{border-top:1px solid var(--bp-line);padding:10px 12px}
+.bp-ficha-extra summary{cursor:pointer;color:var(--bp-muted);font-weight:650}
+.bp-ficha-extra .bp-fields{padding:10px 0 0}
+.bp-ficha-extra .bp-note{padding:8px 0;text-align:left}
+.bp-ficha-resumo{padding:4px 12px;margin:0}
+.bp-ficha-resumo>div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--bp-line)}
+.bp-ficha-resumo dt{color:var(--bp-muted);font-size:12px}
+.bp-ficha-resumo dd{margin:0;font-weight:750;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bp-ficha-subtabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px}
+.bp-ficha-link{margin:0 12px 10px}
+.bp-ficha-lotes-geral .bp-table-wrap{max-height:240px}
+@media(max-width:900px){.bp-ficha-geral{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.bp-ficha .bp-ident-header{grid-template-columns:minmax(0,1fr)}.bp-ficha .bp-photo{width:112px}.bp-ficha .bp-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.bp-ficha .bp-tabs button{font-size:12px;min-height:40px}.bp-ficha-footer{flex-wrap:wrap}.bp-ficha-footer button{min-width:0;flex:1}.bp-ficha-footer .bf-dirty-label{flex-basis:100%}}

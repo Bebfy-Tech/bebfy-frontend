@@ -92,9 +92,9 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await a.getByRole('button', { name: 'Novo produto', exact: true }).click();
   await a.locator('#produto-nome').fill('Cerveja Teste Playwright 350ml');
   await a.getByLabel('Unidade de estoque').selectOption({label:'UN — Unidade'});
-  await a.getByRole('button', {name:'Comercial',exact:true}).click();
+  await a.getByRole('button', {name:'Preços e embalagens',exact:true}).click();
   await a.locator('#produto-precoVendaVarejo').fill('12,50');
-  await a.getByRole('button', {name:'Estoque',exact:true}).click();
+  await a.getByRole('button', {name:'Estoque e lotes',exact:true}).click();
   await a.locator('#produto-estoqueAtual').fill('30');
   await a.getByRole('button', {name:'Salvar produto'}).click();
   await expect(a.getByText('Produto salvo com sucesso.')).toBeVisible();
@@ -1006,7 +1006,12 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   await a.goto('/'+SLUG+'/produtos');
   await a.getByRole('textbox',{name:'Buscar produtos'}).fill(loteFicha.produto.nome);
   await a.getByRole('button',{name:'Abrir '+loteFicha.produto.nome,exact:true}).click();
-  await a.getByRole('button',{name:'Estoque',exact:true}).click();
+  const secoesProduto=a.getByRole('navigation',{name:'Seções da ficha'});
+  await expect(secoesProduto.getByRole('button')).toHaveCount(4);
+  await expect(secoesProduto.getByRole('button',{name:'Geral',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(a.getByRole('table',{name:'Lotes do produto'}).getByText('LOTE-QA-2026',{exact:true})).toBeVisible();
+  await expect(a.getByRole('region',{name:'Ficha gerencial do produto'})).toHaveCount(0);
+  await a.getByRole('button',{name:'Estoque e lotes',exact:true}).click();
   const tabelaFicha=a.getByRole('table',{name:'Lotes do produto'});
   const linhaFicha=tabelaFicha.getByRole('row').filter({hasText:'LOTE-QA-2026'});
   await expect(linhaFicha).toContainText('15/10/2027');
@@ -1018,7 +1023,8 @@ test('fluxo integrado: primeira senha, CRUD, API, sessão única e gestão SaaS'
   const gerencial=await gerencialResponse.json() as {periodo:{dias:number};compras:{total:number;itens:{id:number}[]}|null;varejo:{linhas:number;unidadesEstoqueConhecidas:number}|null};
   expect(gerencial.periodo.dias).toBe(30);
   expect(Boolean(gerencial.compras||gerencial.varejo)).toBe(true);
-  await a.getByRole('button',{name:'Ficha gerencial',exact:true}).click();
+  await a.getByRole('button',{name:'Histórico',exact:true}).click();
+  await a.getByRole('button',{name:'Compras e desempenho',exact:true}).click();
   const fichaGerencial=a.getByRole('region',{name:'Ficha gerencial do produto'});
   await expect(fichaGerencial).toBeVisible();
   if(gerencial.compras){
@@ -1761,9 +1767,9 @@ test('interface em celular: login, navegação, consulta de produtos e PDV', asy
         await qa.getByRole('button',{name:'Novo produto',exact:true}).click();
         await qa.locator('#produto-nome').fill('Bebida QA depósito real');
         await qa.getByLabel('Unidade de estoque').selectOption({label:'UN — Unidade'});
-        await qa.getByRole('button',{name:'Comercial',exact:true}).click();
+        await qa.getByRole('button',{name:'Preços e embalagens',exact:true}).click();
         await qa.locator('#produto-precoVendaVarejo').fill('10,00');
-        await qa.getByRole('button',{name:'Estoque',exact:true}).click();
+        await qa.getByRole('button',{name:'Estoque e lotes',exact:true}).click();
         await qa.locator('#produto-estoqueAtual').fill('30');
         await qa.getByRole('button',{name:'Salvar produto'}).click();
         await expect(qa.getByText('Produto salvo com sucesso.')).toBeVisible();
