@@ -37,6 +37,7 @@ const additional:Item[]=[
 ];
 const secondary:Item[]=[{to:'/estoque/importar-xml',label:'Importar XML',icon:FileUp,manager:true},{to:'/configuracoes',label:'Configurações',icon:Settings}];
 // Preserve the existing permissions and module checks. Grouping only changes presentation.
+const portalItem:Item={to:'/portal-b2b',label:'Portal B2B',icon:Store,manager:true};
 const comercialItem:Item={to:'/comercial',label:'Gestão Comercial',icon:BarChart3,manager:true};
 const operacaoItem:Item={to:'/operacao-atacado',label:'Separação e conferência',icon:ClipboardList};
 const frotaItem:Item={to:'/frota-atacado',label:'Veículos e motoristas',icon:Truck,manager:true};
@@ -45,8 +46,8 @@ const acertoAtacadoItem:Item={to:'/acertos-atacado',label:'Acerto de cargas',ico
 const devolucaoAtacadoItem:Item={to:'/devolucoes-atacado',label:'Devoluções e retornos',icon:Package};
 const entregaAtacadoItem:Item={to:'/entregas-atacado',label:'Entregas de atacado',icon:Truck};
 const comodatoItem:Item={to:'/comodatos',label:'Comodatos',icon:Package,manager:true};
-const groups=[{id:'operacao',label:'Operação',items:primary.slice(0,5)},{id:'mercadorias',label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{id:'clientes',label:'Clientes',items:[...primary.slice(8,11),comercialItem,comodatoItem]},{id:'atacado',label:'Atacado e logística',items:[operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem]},{id:'gestao',label:'Gestão',items:primary.slice(11)}];
-const allItems=[...primary,comercialItem,comodatoItem,operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
+const groups=[{id:'operacao',label:'Operação',items:primary.slice(0,5)},{id:'mercadorias',label:'Mercadorias',items:[...primary.slice(5,8),{to:'/depositos',label:'Depósitos',icon:Boxes}]},{id:'clientes',label:'Clientes',items:[...primary.slice(8,11),comercialItem,portalItem,comodatoItem]},{id:'atacado',label:'Atacado e logística',items:[operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem]},{id:'gestao',label:'Gestão',items:primary.slice(11)}];
+const allItems=[...primary,comercialItem,portalItem,comodatoItem,operacaoItem,frotaItem,cargaItem,entregaAtacadoItem,devolucaoAtacadoItem,acertoAtacadoItem,...additional,...secondary,{to:'/depositos',label:'Depósitos',icon:Boxes}];
 const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const roleLabels:Record<string,string>={PROPRIETARIO:'Proprietário',ADMINISTRADOR:'Administrador',GERENTE:'Gerente',OPERADOR_CAIXA:'Operador de caixa',FUNCIONARIO:'Funcionário',ESTOQUISTA:'Estoquista',ENTREGADOR:'Entregador'};
 export function AppShell(){
