@@ -3,7 +3,7 @@ import type {Pagina} from './comercial';
 import type {EstudioPortal,ConfigPortal,HorarioPortal,RegiaoPortal} from './portal-b2b-admin';
 import {validSlug} from './tenantUrls';
 export type CadastroCompradorLoja={nome:string;email:string;telefone?:string;tipoPessoaSolicitado:'FISICA'|'JURIDICA';nomeComercial?:string};
-export type CondicoesEntregaLoja={revisao:number;entregaAtiva:boolean;retiradaAtiva:boolean;enderecoRetirada:string|null;horariosEntrega:HorarioPortal[];horariosRetirada:HorarioPortal[];instrucoes:string;regiao:Pick<RegiaoPortal,'nome'|'freteCentavos'|'gratisAPartirCentavos'|'pedidoMinimoCentavos'>|null;cepConsultado:string|null;aviso:string};
+export type CondicoesEntregaLoja={preparacaoRetiradaMinutos?:number|null;revisao:number;entregaAtiva:boolean;retiradaAtiva:boolean;enderecoRetirada:string|null;horariosEntrega:HorarioPortal[];horariosRetirada:HorarioPortal[];instrucoes:string;regiao:Pick<RegiaoPortal,'nome'|'freteCentavos'|'gratisAPartirCentavos'|'pedidoMinimoCentavos'>|null;cepConsultado:string|null;aviso:string};
 export type SessaoLoja={token:string;expiraEm:string;comprador:{id:string;nome:string}};
 export type Disponibilidade='DISPONIVEL'|'INDISPONIVEL'|'SOB_CONSULTA';
 export type CategoriaLoja={id:string;nome:string};
@@ -15,7 +15,7 @@ export type CarrinhoLoja={revisao:number;total:string|null;subtotalCotado:string
 export type AcompanhamentoRetiradaLoja={situacao:'AGUARDANDO_CONFIRMACAO'|'EM_PREPARACAO'|'PRONTO_RETIRADA'|'RETIRADO'|'PRAZO_ENCERRADO'|'CANCELADO'|'INDISPONIVEL';local:string;prontoEm:string|null;retirarAte:string|null};
 export type PedidoLoja={acompanhamentoRetirada?:AcompanhamentoRetiradaLoja|null;revisao:number;id:string;status:string;faseOperacional:string;total:string;criadoEm:string;podeCancelar:boolean};
 export type ModalidadeLoja='ENTREGA'|'RETIRADA';
-export type SnapshotEntregaLoja={modalidade:ModalidadeLoja;revisao:number;regiaoId:string|null;regiaoNome:string|null;cep:string|null;endereco:string;subtotalProdutos:string;frete:string;total:string};
+export type SnapshotEntregaLoja={preparacaoRetiradaMinutos?:number;modalidade:ModalidadeLoja;revisao:number;regiaoId:string|null;regiaoNome:string|null;cep:string|null;endereco:string;subtotalProdutos:string;frete:string;total:string};
 export type DetalheLoja=PedidoLoja&{retiradaConfirmada:boolean;entregaPortal?:SnapshotEntregaLoja;enderecoEntrega:string|null;pagamento:string;observacao:string|null;itens:{produtoId:number;nome:string;embalagemNome:string;quantidade:number;total:string}[]};
 export type FinanceiroLoja={credito:{autorizado:boolean;modalidade:string;limite:string|null;disponivel:string|null;prazoDias:number};pendencias:{titulos:string;vencidos:string;fiado:string;comprometido:string};aviso:string};
 export type TituloLoja={id:string;valor:string;valorBaixado:string;saldo:string;status:string;dataVencimento:string;dataRecebimento:string|null;vencido:boolean};
