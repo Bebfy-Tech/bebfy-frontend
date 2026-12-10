@@ -59,7 +59,7 @@ export const combosPortalApi={
 };
 
 export type DadosCupom=Omit<DadosPromocao,'produtoId'>&{codigo:string;pedidoMinimoCentavos:number;limiteTotal:number;limitePorComprador:number};
-export type CupomPortal=DadosCupom&{id:string;tabela:{nome:string}};
+export type CupomPortal=DadosCupom&{id:string;tabela:{nome:string};_count?:{usos:number}};
 export const cuponsPortalApi={
  listar:(pagina:number,signal?:AbortSignal)=>api.get<Pagina<CupomPortal>>(base+'/cupons',{params:{pagina},signal}).then(r=>r.data),
  salvar:(d:DadosCupom,id?:string)=>api.patch(base+'/cupons'+(id?'/'+encodeURIComponent(id):''),d).then(r=>r.data)
